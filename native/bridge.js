@@ -5,6 +5,7 @@ import {Camera, CameraResultType, CameraSource} from '@capacitor/camera';
 import {Directory, Filesystem} from '@capacitor/filesystem';
 import {Share} from '@capacitor/share';
 import {Keyboard} from '@capacitor/keyboard';
+import {Haptics, ImpactStyle, NotificationType} from '@capacitor/haptics';
 import {createNativeAuth} from './auth.js';
 
 const hostedMates = 'https://mandalart-mate-goals.aridninja3.chatgpt.site/#mates';
@@ -73,6 +74,11 @@ if (Capacitor.isNativePlatform()) {
       if (Capacitor.getPlatform() === 'android') App.addListener('backButton', callback);
     },
     closeApp: () => App.exitApp(),
-    openUrl: url => Browser.open({url})
+    openUrl: url => Browser.open({url}),
+    haptic: kind => {
+      const run = kind === 'success' ? Haptics.notification({type: NotificationType.Success}) :
+        Haptics.impact({style: kind === 'medium' ? ImpactStyle.Medium : ImpactStyle.Light});
+      run.catch(() => {});
+    }
   });
 }

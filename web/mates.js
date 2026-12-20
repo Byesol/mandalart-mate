@@ -184,6 +184,14 @@
       '</span><span class="home-avatar-name">메이트 추가</span></button></div></nav>';
   }
 
+  function cheersStrip() {
+    const recent = (data.received ?? []).filter(item => item.cheerAt).slice(0, 3);
+    if (!recent.length) return '';
+    return '<section class="mate-thanks"><h2>받은 응원</h2>' + recent.map(item => '<div class="mate-thanks-row">' + reactions[item.cheer] +
+      ' <span><strong>' + app.escape(item.name) + '</strong>님이 ‘' + app.escape(item.title) + '’에 응원을 보냈어요</span><small>' + ago(item.cheerAt) +
+      '</small></div>').join('') + '</section>';
+  }
+
   function render() {
     if (auth && !account) return renderLogin(auth.state());
     if (auth) queueMicrotask(hydratePhotos);
@@ -220,6 +228,7 @@
       '<div><strong>' + app.escape(data.profile.name) + '</strong><small>내 코드 ' + data.profile.code + ' · 메이트 ' + accepted.length + '명</small></div>' +
       '<button type="button" class="icon-button" data-mates-action="name" aria-label="내 닉네임 편집">' + app.icon('edit') + '</button></div>' +
       (requests || waiting ? '<section class="mate-requests"><h2>연결 요청</h2>' + requests + waiting + '</section>' : '') +
+      cheersStrip() +
       '<div class="mate-feed-heading"><h2>메이트 소식</h2>' + (accepted.length ? button('sharing', '목표 공개') : '') + '</div>' +
       (data.posts.length ? '<div class="mate-feed">' + data.posts.map(feedCard).join('') + '</div>' :
         '<div class="panel"><p class="empty-note">' + (accepted.length ? '메이트가 공개한 목표가 여기에 보여요.' :
@@ -260,7 +269,7 @@
 
   function unreadCount() {
     const seen = lastSeen();
-    return alerts().filter(item => item.pending || item.at > seen).length;
+    return alerts().filter(item => item.pending || (item.kind === 'cheer' && item.at > seen)).length;
   }
 
   function markSeen() {

@@ -35,8 +35,7 @@
   const navigation = [
     ['board', 'grid', '홈'],
     ['areas', 'list', '목표 영역'],
-    ['mates', 'people', '메이트'],
-    ['alerts', 'bell', '알림']
+    ['mates', 'people', '메이트']
   ];
 
   let board = model.createBoard();
@@ -412,7 +411,7 @@
       const action = 'data-view="' + id + '"';
       const selected = id === view || (id === 'areas' && view === 'completed');
       const current = selected ? ' aria-current="page"' : '';
-      const badge = id === 'alerts' && unread ? '<span class="nav-badge" aria-label="새 알림 ' + unread + '개">' + (unread > 9 ? '9+' : unread) + '</span>' : '';
+      const badge = id === 'mates' && unread ? '<span class="nav-badge" aria-label="새 소식 ' + unread + '개">' + (unread > 9 ? '9+' : unread) + '</span>' : '';
       return '<button type="button" class="nav-button" ' + action + current + '><span class="nav-icon">' + icon(symbol) + badge +
         '</span><span>' + label + '</span></button>';
     }).join('');
@@ -444,22 +443,53 @@
     return {label, meter};
   }
 
+  // Goal areas: one simple checklist page. Board pills on top, then each area with its action goals.
+  function boardPills() {
+    return '<nav class="board-pills" aria-label="내 목표판">' + boards.map((item, index) =>
+      '<button type="button" class="board-pill" data-board-index="' + index + '" aria-pressed="' + (index === activeBoard) + '">' +
+      escape(boardName(item, index)) + '</button>').join('') +
+      '<button type="button" class="board-pill add" data-action="new-board" aria-label="새 목표판">' + icon('plus') + '</button></nav>';
+  }
+
+  function checkRow(goal, id) {
+    const done = Boolean(goal.doneAt);
+    const title = escape(model.goalTitle(goal));
+    return '<li class="check-row' + (done ? ' done' : '') + '"><button type="button" class="check" data-complete="' + id + '" aria-pressed="' + done +
+      '" aria-label="' + title + (done ? ' 완료 취소' : ' 완료') + '"><i>' + icon('check') + '</i></button>' +
+      '<button type="button" class="check-text" data-edit="' + id + '">' + title + '</button>' +
+      (goal.photo ? '<button type="button" class="check-photo" data-edit="' + id + '" aria-label="' + title + ' 사진"><img src="' + escape(goal.photo) + '" alt="" loading="lazy"></button>' : '') + '</li>';
+  }
+
   function renderAreas() {
-    const cards = board.goals.map((group, index) => {
-      const progress = areaProgress(group);
-      return '<button type="button" class="area-card" data-open-area="' + index + '"' + areaStyle(index) + '>' +
-        '<span class="area-card-head">' + areaIcon(index) + '<span class="area-copy"><strong>' + escape(groupLabel(index)) +
-        '</strong><small>' + progress.label + '</small></span></span>' + progress.meter + '</button>';
-    }).join('');
-    const completed = model.progress(board).completed.length;
-    return '<nav class="board-rail" aria-label="내 목표판">' + homeRail() + '</nav>' +
-      '<section class="areas-page" aria-labelledby="areas-title"><div class="page-heading">' +
-      '<div><h1 id="areas-title">목표 영역</h1><p>' + escape(boardName(board, activeBoard)) + ' · 실행 목표를 관리할 영역을 고르세요.</p></div></div>' +
-      '<button type="button" class="completed-entry" data-view="completed"><span class="completed-entry-icon">' + icon('checkCircle') +
-      '</span><span class="completed-entry-copy"><strong>완료 기록</strong><small>' + (completed ? '완료한 목표 ' + completed + '개를 날짜별로 봐요' : '완료한 목표가 여기에 쌓여요') +
-      '</small></span>' + icon('chevron') + '</button>' +
-      '<div class="area-cards-heading"><span>8개 영역</span></div>' +
-      '<div class="area-grid">' + cards + '</div></section>';
+    const stats = model.progress(board);
+    const sections = [];
+    const empty = [];
+    board.goals.forEach((group, index) => {
+      const actions = group.actions.map((goal, position) => [goal, index + ':' + position]).filter(([goal]) => model.filled(goal));
+      if (!model.filled(group.main) && !actions.length) {
+        empty.push('<button type="button" class="empty-area"' + areaStyle(index) + ' data-edit="' + index + ':main"><i class="area-dot"></i>' +
+          icon('plus') + escape(groupLabel(index)) + '</button>');
+        return;
+      }
+      const done = actions.filter(([goal]) => goal.doneAt).length;
+      const slot = model.nextGroupSlot(board, index);
+      const add = slot ? '<li><button type="button" class="add-row" data-edit="' + slot + '">' + icon('plus') +
+        (slot.endsWith(':main') ? '영역 이름 정하기' : '실행 목표 추가') + '</button></li>' : '';
+      sections.push('<section class="area-section" id="area-section-' + index + '"' + areaStyle(index) + '>' +
+        '<button type="button" class="area-title" data-edit="' + index + ':main"><i class="area-dot"></i><strong>' + escape(groupLabel(index)) +
+        '</strong><small>' + (actions.length ? done + ' / ' + actions.length : '') + '</small></button>' +
+        '<ul class="checklist">' + actions.map(([goal, id]) => checkRow(goal, id)).join('') + add + '</ul></section>');
+    });
+    const percent = stats.total ? Math.round(stats.done / stats.total * 100) : 0;
+    return boardPills() + '<section class="areas-page" aria-labelledby="areas-title">' +
+      '<div class="list-head"><div><p class="list-eyebrow">목표 영역</p><h1 id="areas-title">' + escape(boardName(board, activeBoard)) + '</h1></div>' +
+      '<button type="button" class="text-link" data-view="completed">완료 기록' + (stats.completed.length ? ' ' + stats.completed.length : '') + icon('chevron') + '</button></div>' +
+      '<div class="list-progress"><progress max="100" value="' + percent + '" aria-label="실행 목표 진행률"></progress><small>' +
+      (stats.total ? '실행 목표 ' + stats.total + '개 중 ' + stats.done + '개 완료' : '영역을 정하고 실행 목표를 추가해 보세요') + '</small></div>' +
+      (model.filled(board.core) ? '' : '<button type="button" class="add-row core-row" data-edit="core">' + icon('target') + '중심 목표 정하기</button>') +
+      sections.join('') +
+      (empty.length ? '<section class="empty-areas"><h2>비어 있는 영역</h2><div class="empty-area-list">' + empty.join('') + '</div></section>' : '') +
+      '</section>';
   }
 
   function renderMission(stats) {
@@ -489,9 +519,10 @@
       const className = 'cell' + cellType + (goal.doneAt ? ' done' : '') + (filled ? '' : ' empty') +
         (goal.photo ? ' photographed' : '');
       if (readonly && !filled) return '<div class="' + className + ' unshared" aria-hidden="true"></div>';
-      const attribute = readonly ? 'data-mate-goal' : 'data-edit';
+      const attribute = readonly ? 'data-mate-goal' : filled ? 'data-cell' : 'data-edit';
+      const hint = !readonly && filled ? (goal.doneAt ? ' · 눌러서 완료 취소, 길게 눌러 수정' : ' · 눌러서 완료, 길게 눌러 수정') : '';
       return '<button type="button" class="' + className + '" ' + attribute + '="' + entry.id +
-        '" aria-label="' + escape(label) + '"' + accent + '>' + (filled ? photo + caption : icon('plus')) + mark + '</button>';
+        '" aria-label="' + escape(label + hint) + '"' + accent + '>' + (filled ? photo + caption : icon('plus')) + mark + '</button>';
     }).join('');
     return '<div class="block" style="--block:' + colors[0] + ';--cell:' + colors[1] +
       ';--block-line:' + colors[2] + ';--area:' + colors[3] + '" role="group" aria-label="' +
@@ -529,7 +560,8 @@
 
   function homePanel() {
     return renderMission(model.progress(board)) + renderGrid() +
-      '<p class="board-hint">칸을 눌러 목표와 사진을 넣으세요.</p>';
+      '<p class="board-hint">' + (model.populatedGoals(board).length ? '칸을 누르면 완료 체크, <b>길게 누르면 수정</b>할 수 있어요.' :
+        '빈 칸을 눌러 가운데 중심 목표부터 채워 보세요.') + '</p>';
   }
 
   // Renders a mate's 9×9 board into the Mates tab (#mate-board-slot), cached briefly so switching tabs feels instant.
@@ -590,24 +622,6 @@
       '<button type="button" class="task-name" data-edit="' + id + '">' + label + '</button>' + photoButton + '</div>';
   }
 
-  function renderArea(index) {
-    const group = board.goals[index];
-    const title = groupLabel(index);
-    const progress = areaProgress(group);
-    const tasks = group.actions.map((goal, actionIndex) => model.filled(goal) ? taskRow(goal, index, actionIndex) : '').join('');
-    return '<button type="button" class="button secondary back-area" data-action="areas">' + icon('list') + '목표 영역</button>' +
-      '<section class="panel area-summary"' + areaStyle(index) + '><div class="area-header">' + areaIcon(index) +
-      '<div><h1>' + escape(title) + '</h1><p>' + progress.label + '</p></div>' +
-      '<button type="button" class="icon-button" data-edit="' + index + ':main" aria-label="영역 목표 편집">' +
-      icon(group.main.text ? 'edit' : 'plus') + '</button></div>' + progress.meter + '</section>' +
-      '<section aria-labelledby="tasks-title"' + areaStyle(index) + '><div class="section-heading"><h2 id="tasks-title">실행 목표</h2>' +
-      (model.nextGroupSlot(board, index) ? '<button type="button" class="button secondary add-task" data-action="new">' + icon('plus') +
-        (group.main.text ? '실행 목표 추가' : '영역 목표 정하기') + '</button>' : '') + '</div>' +
-      (tasks ? '<div class="task-list">' + tasks + '</div>' : '<p class="panel empty-note">아직 실행 목표가 없어요.</p>') + '</section>' +
-      '<details class="area-board" data-area="' + index + '"><summary>' + icon('grid') + '3×3으로 보기</summary>' +
-      renderGridBlock(group.block) + '</details>';
-  }
-
   function recentRow(entry) {
     const photo = entry.goal.photo ? '<img src="' + escape(entry.goal.photo) + '" alt="완료 인증 사진" loading="lazy">' : '';
     const accent = entry.groupIndex === null ? model.palettes[4][3] : model.palettes[model.groups[entry.groupIndex]][3];
@@ -634,17 +648,14 @@
   function render() {
     const stats = model.progress(board);
     const nav = navMarkup();
-    document.querySelector('[data-action="images"]').hidden = view === 'mates' || view === 'alerts';
+    document.querySelector('[data-action="images"]').hidden = view === 'mates';
     $('desktop-nav').innerHTML = nav;
     $('mobile-nav').innerHTML = nav;
     if (view === 'mates') {
       $('main-view').innerHTML = window.Mates.render();
       return;
     }
-    if (view === 'alerts') {
-      $('main-view').innerHTML = window.Mates.renderAlerts();
-      return;
-    }
+
     if (view === 'completed') {
       $('main-view').innerHTML = renderCompleted(stats.completed);
       return;
@@ -655,9 +666,7 @@
         '</nav><div id="home-board">' + homePanel() + '</div>';
       return;
     }
-    const wasExpanded = main.querySelector('.area-board[data-area="' + activeGroup + '"]')?.open;
-    main.innerHTML = activeGroup === null ? renderAreas() : renderArea(activeGroup);
-    if (wasExpanded) main.querySelector('.area-board').open = true;
+    main.innerHTML = renderAreas();
   }
 
   function showDialog(title, subtitle, content) {
@@ -1094,7 +1103,7 @@
     const area = /^#area-([1-8])$/.exec(fragment);
     const mate = /^#mate-([A-F0-9]{14})$/.exec(fragment);
     if (mate) window.Mates.select(mate[1]);
-    view = fragment === '#completed' ? 'completed' : fragment === '#mates' || mate ? 'mates' : fragment === '#alerts' ? 'alerts' :
+    view = fragment === '#completed' ? 'completed' : fragment === '#mates' || mate ? 'mates' :
       fragment === '#areas' || area ? 'areas' : 'board';
     activeGroup = area ? Number(area[1]) - 1 : null;
   }
@@ -1104,8 +1113,11 @@
     render();
     window.scrollTo(0, 0);
     $('main').focus({preventScroll: true});
-    if (view === 'mates' || view === 'alerts') window.Mates.open();
-    if (view === 'alerts') window.Mates.markSeen();
+    if (view === 'mates') {
+      window.Mates.open();
+      window.Mates.markSeen();
+    }
+    if (activeGroup !== null) $('area-section-' + activeGroup)?.scrollIntoView({block: 'start'});
   }
 
   function goTo(fragment) {
@@ -1227,6 +1239,40 @@
     });
   }
 
+  // Long-press a filled cell to edit it. A short tap toggles completion (handled in the click listener).
+  let press = null;
+  let suppressClick = false;
+  function cancelPress() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    press.cell.classList.remove('pressing');
+    press = null;
+  }
+  document.addEventListener('pointerdown', event => {
+    const cell = event.target.closest('[data-cell]');
+    if (!cell || event.button > 0 || loading || savePending) return;
+    cancelPress();
+    cell.classList.add('pressing');
+    press = {cell, x: event.clientX, y: event.clientY, timer: setTimeout(() => {
+      const id = cell.dataset.cell;
+      cancelPress();
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 800);
+      native?.haptic?.('medium');
+      openEditor(id);
+    }, 480)};
+  });
+  document.addEventListener('pointermove', event => {
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancelPress();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(type, cancelPress, {passive: true, capture: type === 'scroll'});
+  document.addEventListener('contextmenu', event => {
+    const cell = event.target.closest('[data-cell]');
+    if (!cell) return;
+    event.preventDefault();
+    if (!native && !press) openEditor(cell.dataset.cell);
+  });
+
   async function toggleCompletion(id) {
     const entry = model.locate(board, id);
     if (!entry || !model.filled(entry.goal)) return;
@@ -1237,8 +1283,9 @@
     try {
       await update(next => { model.locate(next, id).goal.doneAt = done ? new Date().toISOString() : null; });
       render();
-      document.querySelector('[data-complete="' + id + '"]')?.focus({preventScroll: true});
-      toast(done ? '목표를 완료했어요!' : '완료 표시를 취소했어요.');
+      document.querySelector('[data-complete="' + id + '"], [data-cell="' + id + '"]')?.focus({preventScroll: true});
+      native?.haptic?.(done ? 'success' : 'light');
+      toast(done ? '완료했어요! 🎉' : '완료를 취소했어요.');
     } catch {
       if (control) control.disabled = false;
       toast('완료 상태를 저장하지 못했어요.');
@@ -1248,8 +1295,16 @@
   }
 
   document.addEventListener('click', async event => {
-    const control = event.target.closest('[data-action], [data-view], [data-edit], [data-open-area], [data-complete], [data-photo], [data-add-to], [data-board-index], [data-open-mate], [data-mate-goal]');
+    const control = event.target.closest('[data-action], [data-view], [data-edit], [data-cell], [data-open-area], [data-complete], [data-photo], [data-add-to], [data-board-index], [data-open-mate], [data-mate-goal]');
+    if (control?.dataset.cell && suppressClick) {
+      suppressClick = false;
+      return;
+    }
     if (!control || loading || savePending) return;
+    if (control.dataset.cell) {
+      await toggleCompletion(control.dataset.cell);
+      return;
+    }
     if (control.dataset.view) {
       event.preventDefault();
       switchView(control.dataset.view);
@@ -1424,8 +1479,10 @@
     });
     readScreen();
     render();
-    if (view === 'mates' || view === 'alerts') window.Mates.open();
-    if (view === 'alerts') window.Mates.markSeen();
+    if (view === 'mates') {
+      window.Mates.open();
+      window.Mates.markSeen();
+    }
     window.Mates.refreshHome();
     cloud.start();
     native?.onBack(({canGoBack}) => {
