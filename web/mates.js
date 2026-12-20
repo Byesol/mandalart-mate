@@ -205,7 +205,7 @@
         '<div class="panel"><p class="empty-note">' + (accepted.length ? '메이트가 공개한 목표가 여기에 보여요.' :
           '메이트를 추가하면 서로 고른 목표와 사진을 보고 응원할 수 있어요.') + '</p>' +
           (accepted.length ? '' : '<p class="demo-hint">먼저 체험해 보려면 메이트 추가에서 데모 메이트 코드 <strong>DE30DE30DE30DE</strong>를 입력해 보세요.</p>') + '</div>') +
-      (auth ? '<div class="mate-account">' + button('delete-account', '메이트 계정 삭제', '', ' data-danger') + '</div>' : '') + '</section>';
+      (auth ? '<div class="mate-account">' + button('delete-account', '계정 삭제', '', ' data-danger') + '</div>' : '') + '</section>';
   }
 
   function renderLogin(state) {
@@ -220,7 +220,7 @@
       '로그인 화면이 열리고 있어요.' : !state.configured ? '로그인 서버 연결을 준비 중이에요.' : '');
     return '<section class="mates-page"><div class="page-heading"><h1>메이트</h1></div>' +
       '<div class="panel login-panel"><h2>로그인하고 메이트와 함께해요</h2>' +
-      '<p>친구를 연결하고 서로 공개한 목표에 응원할 수 있어요.</p>' +
+      '<p>친구를 연결하고 서로 공개한 목표에 응원할 수 있어요. 로그인하면 목표판도 클라우드에 자동 저장돼요.</p>' +
       '<div class="login-providers">' + choices + '</div>' +
       '<p class="dialog-copy" aria-live="polite">' + app.escape(message) + '</p>' +
       '<p class="login-terms">로그인하면 <button type="button" data-action="open-terms">이용약관</button>과 ' +
@@ -457,7 +457,7 @@
       return;
     }
     if (auth && action === 'delete-account') {
-      app.dialog('메이트 계정 삭제', '계정을 삭제하면 메이트 프로필, 메이트 연결, 공개한 목표와 사진, 받은 응원이 서버에서 모두 지워지고 되돌릴 수 없어요. 이 기기에 저장된 목표판과 사진은 그대로 남아요.',
+      app.dialog('계정 삭제', '계정을 삭제하면 클라우드에 저장된 목표판과 사진, 메이트 프로필, 메이트 연결, 공개한 목표, 받은 응원이 서버에서 모두 지워지고 되돌릴 수 없어요. 이 기기에 저장된 목표판은 그대로 남아요.',
         '<p class="form-error" id="mate-dialog-error" role="alert"></p><div class="dialog-actions">' +
         '<button type="button" class="button" data-action="close">취소</button>' +
         button('delete-account-confirm', '삭제', '', ' data-danger') + '</div>');
@@ -473,7 +473,7 @@
         try { localStorage.removeItem(queueKey(owner)); } catch {}
         app.close();
         try { await auth.signOut(); } catch {}
-        app.toast('메이트 계정을 삭제했어요.');
+        app.toast('계정을 삭제했어요.');
       } catch (reason) {
         const target = document.getElementById('mate-dialog-error');
         if (target) target.textContent = reason.message;

@@ -117,6 +117,7 @@
     activeBoard = nextActive;
     board = boards[activeBoard];
     if (previousPrimary !== boards[0]) window.Mates.changed(previousPrimary, boards[0]);
+    cloud.changed();
   }
 
   async function update(change) {
@@ -126,6 +127,261 @@
     nextBoards[activeBoard] = nextBoard;
     await commit(nextBoards, activeBoard);
   }
+
+  // ---- Cloud backup: signed-in users' boards are saved to the server and synced across devices ----
+  const cloud = (() => {
+    const auth = native?.auth;
+    const metaKey = 'mandalart-mate-cloud-v1';
+    const hashCache = new Map();
+    let meta = readMeta();
+    let timer = null;
+    let running = null;
+    let again = false;
+    let applying = false;
+    let failed = false;
+
+    function readMeta() {
+      try { return JSON.parse(localStorage.getItem(metaKey)) ?? {}; } catch { return {}; }
+    }
+    function saveMeta() {
+      try { localStorage.setItem(metaKey, JSON.stringify(meta)); } catch {}
+    }
+    const user = () => auth?.state().user ?? null;
+
+    async function call(route, init = {}) {
+      const response = await auth.fetchMates('api/mates/' + route, init, user());
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error ?? '클라우드에 연결하지 못했어요.');
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    }
+    const put = (route, body) => call(route, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
+    function goalsOf(collection) {
+      const list = [];
+      for (const item of collection.boards) {
+        list.push(item.core);
+        for (const group of item.goals) list.push(group.main, ...group.actions);
+      }
+      return list;
+    }
+
+    async function hash(dataUrl) {
+      if (hashCache.has(dataUrl)) return hashCache.get(dataUrl);
+      const binary = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      hashCache.set(dataUrl, hex);
+      return hex;
+    }
+
+    async function toCloud() {
+      const copy = JSON.parse(JSON.stringify({version: 2, active: activeBoard, boards}));
+      const uploaded = new Set(meta.photos ?? []);
+      for (const goal of goalsOf(copy)) {
+        if (typeof goal.photo !== 'string' || !goal.photo.startsWith('data:image/jpeg;base64,')) {
+          goal.photo = null;
+          continue;
+        }
+        const key = await hash(goal.photo);
+        if (!uploaded.has(key)) {
+          await put('backupphoto', {hash: key, data: goal.photo});
+          uploaded.add(key);
+          meta.photos = [...uploaded].slice(-500);
+          saveMeta();
+        }
+        goal.photo = 'cloud:' + key;
+      }
+      return copy;
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function fromCloud(collection) {
+      const local = new Map();
+      for (const goal of goalsOf({boards})) {
+        if (typeof goal.photo === 'string' && goal.photo.startsWith('data:image/jpeg;base64,')) local.set(await hash(goal.photo), goal.photo);
+      }
+      for (const goal of goalsOf(collection)) {
+        const match = typeof goal.photo === 'string' && /^cloud:([a-f0-9]{64})$/.exec(goal.photo);
+        if (!match) { goal.photo = null; continue; }
+        let photo = local.get(match[1]);
+        if (!photo) {
+          try {
+            const response = await auth.fetchMates('api/mates/backupphoto?hash=' + match[1], {}, user());
+            if (response.ok) {
+              photo = String(await blobToDataUrl(await response.blob())).replace(/^data:[^;,]*;/, 'data:image/jpeg;');
+              local.set(match[1], photo);
+              hashCache.set(photo, match[1]);
+            }
+          } catch {}
+        }
+        goal.photo = photo ?? null;
+      }
+      for (const item of collection.boards) {
+        model.migrateSavedBoard(item);
+        item.onboardingComplete = true;
+      }
+      return collection;
+    }
+
+    async function applyRemote(remote) {
+      const collection = await fromCloud(remote.collection);
+      applying = true;
+      try {
+        const index = Math.min(Math.max(0, collection.active | 0), collection.boards.length - 1);
+        await commit(collection.boards, index);
+      } finally {
+        applying = false;
+      }
+      meta.rev = remote.rev;
+      meta.dirty = false;
+      saveMeta();
+      if (!savePending) render();
+    }
+
+    async function push(force, baseRev) {
+      const seq = meta.seq ?? 0;
+      const collection = await toCloud();
+      try {
+        const result = await put('backup', {collection, baseRev, force});
+        meta.rev = result.rev;
+        if ((meta.seq ?? 0) === seq) meta.dirty = false;
+        saveMeta();
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        again = true;
+      }
+    }
+
+    const isEmpty = () => boards.every(item => model.populatedGoals(item).length === 0);
+
+    function askConflict() {
+      return new Promise(resolve => {
+        let answered = false;
+        showDialog('목표판을 어떻게 할까요?', '이 계정의 클라우드에 이미 목표판이 저장되어 있어요.',
+          '<p class="dialog-copy">이 기기의 목표판과 클라우드의 목표판 중 하나를 고르세요. 고르지 않은 쪽은 덮어써져요.</p>' +
+          '<div class="settings-list">' + actionButton('cloud-use-remote', '클라우드 목표판 불러오기', 'primary') +
+          actionButton('cloud-use-device', '이 기기 목표판으로 덮어쓰기') + '</div>');
+        const pick = choice => () => { answered = true; dialog.close(); resolve(choice); };
+        dialog.querySelector('[data-action="cloud-use-remote"]').addEventListener('click', pick('remote'));
+        dialog.querySelector('[data-action="cloud-use-device"]').addEventListener('click', pick('device'));
+        dialog.addEventListener('close', () => { if (!answered) resolve(null); }, {once: true});
+      });
+    }
+
+    async function firstSync(uid) {
+      const remote = await call('backup');
+      const fresh = {uid, rev: 0, dirty: false, seq: 0, photos: []};
+      if (!remote.exists) {
+        meta = fresh;
+        saveMeta();
+        if (!isEmpty()) await push(true, 0);
+        return;
+      }
+      if (isEmpty()) {
+        meta = fresh;
+        await applyRemote(remote);
+        toast('클라우드에 저장된 목표판을 불러왔어요.');
+        return;
+      }
+      const choice = await askConflict();
+      if (!choice || user() !== uid) return;
+      meta = fresh;
+      saveMeta();
+      if (choice === 'remote') {
+        await applyRemote(remote);
+        toast('클라우드 목표판을 불러왔어요.');
+      } else {
+        await push(true, remote.rev);
+        toast('이 기기의 목표판을 클라우드에 저장했어요.');
+      }
+    }
+
+    async function regularSync() {
+      const remote = await call('backup');
+      if (remote.exists && remote.rev !== meta.rev) {
+        if (!meta.dirty || Date.parse(remote.updatedAt) > (meta.editedAt ?? 0)) {
+          await applyRemote(remote);
+          return;
+        }
+        return push(true, remote.rev);
+      }
+      if (meta.dirty || !remote.exists) await push(false, remote.rev);
+    }
+
+    function sync() {
+      if (!auth || !user() || loading) return Promise.resolve();
+      if (running) {
+        again = true;
+        return running;
+      }
+      const uid = user();
+      running = (async () => {
+        try {
+          if (meta.uid !== uid) await firstSync(uid);
+          else await regularSync();
+          if (meta.uid === uid) {
+            meta.syncedAt = new Date().toISOString();
+            saveMeta();
+          }
+          failed = false;
+        } catch {
+          failed = true;
+        }
+      })().finally(() => {
+        running = null;
+        if (again) {
+          again = false;
+          schedule(800);
+        }
+      });
+      return running;
+    }
+
+    function schedule(delay = 1500) {
+      clearTimeout(timer);
+      timer = setTimeout(() => void sync(), delay);
+    }
+
+    function changed() {
+      if (applying) return;
+      meta.dirty = true;
+      meta.seq = (meta.seq ?? 0) + 1;
+      meta.editedAt = Date.now();
+      saveMeta();
+      if (user() && meta.uid === user()) schedule();
+    }
+
+    function start() {
+      if (!auth) return;
+      auth.subscribe(state => { if (state.ready && state.user) void sync(); });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void sync(); });
+      window.addEventListener('online', () => void sync());
+      void sync();
+    }
+
+    function describe() {
+      if (!auth) return null;
+      if (!user()) return {signedIn: false};
+      const time = meta.uid === user() && meta.syncedAt ? new Intl.DateTimeFormat('ko-KR', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}).format(new Date(meta.syncedAt)) : '';
+      return {signedIn: true, failed, pending: Boolean(running) || meta.dirty, time};
+    }
+
+    return {start, changed, sync, describe};
+  })();
 
   function boardName(target, index) {
     return model.goalTitle(target.core) || '목표판 ' + (index + 1);
@@ -872,6 +1128,20 @@
     else window.open(url, '_blank', 'noopener');
   }
 
+  function cloudSection() {
+    const info = cloud.describe();
+    if (!info) return '';
+    if (!info.signedIn) {
+      return '<p class="settings-group">클라우드 저장</p><p class="dialog-copy">로그인하면 목표판이 클라우드에 자동으로 저장돼서, 앱을 다시 설치하거나 다른 기기에서도 그대로 불러올 수 있어요.</p>' +
+        '<button type="button" class="login-provider login-provider-apple" data-mates-action="login" data-provider="apple">Apple로 로그인</button>' +
+        '<button type="button" class="login-provider login-provider-google" data-mates-action="login" data-provider="google">Google로 계속하기</button>';
+    }
+    const state = info.failed ? '저장하지 못했어요. 연결을 확인해 주세요.' : info.pending ? '저장하는 중…' :
+      '저장됨' + (info.time ? ' · ' + info.time : '');
+    return '<p class="settings-group">클라우드 저장</p><div class="cloud-status"><span>' + icon('checkCircle') + '켜짐</span><small>' +
+      escape(state) + '</small></div>' + actionButton('cloud-sync', '지금 동기화');
+  }
+
   function openSettings() {
     const signedIn = window.Mates.signedIn();
     const link = (action, symbol, label) => '<button type="button" class="button secondary" data-action="' + action + '">' +
@@ -879,10 +1149,11 @@
     showDialog('설정', '', '<div class="settings-list">' +
       '<p class="settings-group">도움말</p>' + link('contact', 'mail', '문의하기') + link('open-support', 'list', '도움말·지원') +
       '<p class="settings-group">약관 및 정책</p>' + link('open-terms', 'doc', '이용약관') + link('open-privacy', 'shield', '개인정보처리방침') +
-      '<p class="settings-group">메이트 계정</p>' + (signedIn
+      cloudSection() +
+      '<p class="settings-group">계정</p>' + (signedIn
         ? '<button type="button" class="button secondary" data-mates-action="logout">로그아웃</button>' +
-          '<button type="button" class="button secondary" data-mates-action="delete-account" data-danger>메이트 계정 삭제(탈퇴)</button>'
-        : '<p class="dialog-copy">메이트 탭에서 로그인하면 계정을 관리할 수 있어요. 목표판은 로그인 없이 쓸 수 있어요.</p>') +
+          '<button type="button" class="button secondary" data-mates-action="delete-account" data-danger>계정 삭제(탈퇴)</button>'
+        : '<p class="dialog-copy">로그인하지 않아도 목표판은 이 기기에 저장돼요.</p>') +
       '</div><p class="settings-version">만다라트 메이트 ' + appVersion + ' · 문의 ' + contactEmail + '</p>');
   }
 
@@ -1007,6 +1278,12 @@
       case 'settings':
         openSettings();
         break;
+      case 'cloud-sync':
+        control.disabled = true;
+        await cloud.sync();
+        if (dialog.open) openSettings();
+        toast(cloud.describe()?.failed ? '동기화하지 못했어요. 잠시 후 다시 시도해 주세요.' : '클라우드와 동기화했어요.');
+        break;
       case 'contact':
         location.href = 'mailto:' + contactEmail + '?subject=' + encodeURIComponent('[만다라트 메이트] 문의');
         break;
@@ -1130,6 +1407,7 @@
     render();
     if (view === 'mates' && !homeMate) window.Mates.open();
     if (homeMate) loadMateBoard();
+    cloud.start();
     native?.onBack(({canGoBack}) => {
       if (savePending) return;
       if (dialog.open) closeDialog();

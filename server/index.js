@@ -6,11 +6,14 @@ import {Storage} from '@google-cloud/storage';
 import {HttpError, appCallback, lifetimes, providers, randomToken, readState, revokeApple, sha256, signState} from './auth.js';
 import {pages} from './pages.js';
 import {createMates, photoLimit} from './mates.js';
+import {boardPhotoLimit, createBoards} from './boards.js';
 
 initializeApp();
 const auth = getAuth();
 const db = getFirestore();
-const mates = createMates(db, new Storage().bucket(process.env.PHOTO_BUCKET));
+const bucket = new Storage().bucket(process.env.PHOTO_BUCKET);
+const mates = createMates(db, bucket);
+const boards = createBoards(db, bucket);
 const authCodes = db.collection('authCodes');
 const appleTokens = db.collection('appleTokens');
 const nativeOrigins = new Set(['capacitor://localhost', 'https://localhost']);
@@ -129,6 +132,11 @@ async function matesApi(request, response, url, cors) {
   if (request.method === 'GET') {
     if (route === 'state') return send(response, 200, await mates.state(user), cors);
     if (route === 'board') return send(response, 200, await mates.board(user, url.searchParams.get('code')), cors);
+    if (route === 'backup') return send(response, 200, await boards.get(user), cors);
+    if (route === 'backupphoto') {
+      const bytes = await boards.getPhoto(user, url.searchParams.get('hash'));
+      return send(response, 200, bytes, {...cors, 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable'});
+    }
     if (route === 'photo') {
       const bytes = await mates.photo(user, url.searchParams.get('code'), url.searchParams.get('id'));
       return send(response, 200, bytes, {...cors, 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store'});
@@ -138,11 +146,17 @@ async function matesApi(request, response, url, cors) {
     const token = await appleTokens.doc(user).get();
     if (token.exists) await revokeApple(token.get('refreshToken'));
     await mates.deleteAccount(user);
+    await boards.deleteAll(user);
     await appleTokens.doc(user).delete().catch(() => {});
     await auth.deleteUser(user).catch(error => { if (error.code !== 'auth/user-not-found') throw error; });
     return send(response, 200, {ok: true}, cors);
   }
   if (request.method !== 'PUT') throw new HttpError(404, '요청한 기능을 찾을 수 없어요.');
+  if (route === 'backup') return send(response, 200, await boards.save(user, await readJson(request, 1_000_000)), cors);
+  if (route === 'backupphoto') {
+    await boards.putPhoto(user, await readJson(request, boardPhotoLimit + 400));
+    return send(response, 200, {ok: true}, cors);
+  }
   const data = await readJson(request, route === 'photo' ? photoLimit + 200 : 40_000);
   await mates.update(user, route, data);
   send(response, 200, {ok: true}, cors);
@@ -174,7 +188,7 @@ const server = http.createServer(async (request, response) => {
     await matesApi(request, response, url, cors);
   } catch (error) {
     if (response.headersSent) return response.destroy();
-    if (error instanceof HttpError) return send(response, error.status, {error: error.message}, cors);
+    if (error instanceof HttpError) return send(response, error.status, {error: error.message, ...(error.detail ?? {})}, cors);
     console.error('Request failed:', url.pathname, error.message);
     send(response, 500, {error: '메이트 기능을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'}, cors);
   }

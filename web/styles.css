@@ -388,3 +388,9 @@ dialog { transform: translateY(calc(-1 * var(--keyboard, 0px))); transition: tra
 .cell.goal span:not(.cell-mark), .cell.core span:not(.cell-mark) { -webkit-line-clamp: 3; }
 .cell.done:not(.photographed) { padding-block: 7px 1px; }
 .cell.photographed .cell-text { font-size: clamp(.47rem, 2vw, .66rem); line-height: 1.2; }
+
+.cloud-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.cloud-status span { display: inline-flex; align-items: center; gap: 6px; font-weight: 780; color: var(--accent); }
+.cloud-status .icon { width: 17px; height: 17px; }
+.cloud-status small { color: var(--muted); }
+.settings-list .login-provider { width: 100%; }
