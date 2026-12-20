@@ -24,7 +24,11 @@
     people: '<circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m2 2a4 4 0 0 1 3 4v2"/>',
     spark: '<path d="M12 3c0 5-2 7-7 7 5 0 7 2 7 7 0-5 2-7 7-7-5 0-7-2-7-7Zm-7 12v4m-2-2h4m12-2v4m-2-2h4"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="m15.6 8.4-2.2 5-5 2.2 2.2-5 5-2.2Z"/>',
-    download: '<path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/>'
+    download: '<path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    doc: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/>'
   };
   const navigation = [
     ['board', 'grid', '홈'],
@@ -49,6 +53,9 @@
   let previewUrl = null;
   let savePending = false;
   const localKey = 'mandalart-mate-board-v1';
+  const appVersion = '1.0.0';
+  const siteUrl = 'https://mates-api-194408282768.asia-northeast3.run.app';
+  const contactEmail = 'bsj5967@gmail.com';
 
   function icon(name) {
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
@@ -859,6 +866,26 @@
     openAddPicker();
   }
 
+  function openExternal(path) {
+    const url = siteUrl + path;
+    if (native?.openUrl) native.openUrl(url).catch(() => toast('페이지를 열지 못했어요.'));
+    else window.open(url, '_blank', 'noopener');
+  }
+
+  function openSettings() {
+    const signedIn = window.Mates.signedIn();
+    const link = (action, symbol, label) => '<button type="button" class="button secondary" data-action="' + action + '">' +
+      icon(symbol) + label + '</button>';
+    showDialog('설정', '', '<div class="settings-list">' +
+      '<p class="settings-group">도움말</p>' + link('contact', 'mail', '문의하기') + link('open-support', 'list', '도움말·지원') +
+      '<p class="settings-group">약관 및 정책</p>' + link('open-terms', 'doc', '이용약관') + link('open-privacy', 'shield', '개인정보처리방침') +
+      '<p class="settings-group">메이트 계정</p>' + (signedIn
+        ? '<button type="button" class="button secondary" data-mates-action="logout">로그아웃</button>' +
+          '<button type="button" class="button secondary" data-mates-action="delete-account" data-danger>메이트 계정 삭제(탈퇴)</button>'
+        : '<p class="dialog-copy">메이트 탭에서 로그인하면 계정을 관리할 수 있어요. 목표판은 로그인 없이 쓸 수 있어요.</p>') +
+      '</div><p class="settings-version">만다라트 메이트 ' + appVersion + ' · 문의 ' + contactEmail + '</p>');
+  }
+
   async function selectBoard(index) {
     if (savePending || index === activeBoard || !boards[index]) return;
     savePending = true;
@@ -977,6 +1004,21 @@
       case 'new-board':
         await addBoard();
         break;
+      case 'settings':
+        openSettings();
+        break;
+      case 'contact':
+        location.href = 'mailto:' + contactEmail + '?subject=' + encodeURIComponent('[만다라트 메이트] 문의');
+        break;
+      case 'open-support':
+        openExternal('/support');
+        break;
+      case 'open-terms':
+        openExternal('/terms');
+        break;
+      case 'open-privacy':
+        openExternal('/privacy');
+        break;
       case 'close':
         closeDialog();
         break;
@@ -1052,6 +1094,7 @@
   async function start() {
     const exportButton = document.querySelector('[data-action="images"]');
     exportButton.innerHTML = icon('download');
+    document.querySelector('[data-action="settings"]').innerHTML = icon('settings');
     try {
       const saved = await loadBoards();
       if (saved) {
@@ -1075,7 +1118,7 @@
     loading = false;
     window.Mates.configure({
       board: () => boards[0], label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
-      refreshHome: () => {},
+      refreshHome: () => {}, openExternal,
       openBoard: code => goTo('#mate-' + code),
       accountChanged: () => {
         if (dialog.open && !savePending) closeDialog();

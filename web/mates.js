@@ -198,18 +198,20 @@
       (friends ? '<div class="mate-filters" role="group" aria-label="메이트별 소식"><button class="mate-filter" type="button" data-mates-action="filter" data-mate-code="" aria-pressed="' + (!filter) +
         '"><span class="mate-avatar all-mates">' + app.icon('people') + '</span><span>모두</span></button>' + friends + '</div>' : '') +
       '<div class="mate-feed-heading"><h2>' + (current ? app.escape(current.name) + '님의 목표' : '메이트 소식') + '</h2>' +
-      '<div class="mate-feed-actions">' + (current ? button('board', '목표판 보기', filter) : '') +
+      '<div class="mate-feed-actions">' + (current ? button('board', '목표판 보기', filter) + button('block-ask', '차단', filter) : '') +
       (accepted.length ? button('sharing', '목표 공개', filter) : '') + '</div></div>' +
       (thanks ? '<section class="mate-thanks"><h2>받은 응원</h2>' + thanks + '</section>' : '') +
       (posts.length ? '<div class="mate-feed">' + posts.map(feedCard).join('') + '</div>' :
         '<div class="panel"><p class="empty-note">' + (accepted.length ? '메이트가 공개한 목표가 여기에 보여요.' :
-          '메이트를 추가하면 서로 고른 목표와 사진을 보고 응원할 수 있어요.') + '</p></div>') +
+          '메이트를 추가하면 서로 고른 목표와 사진을 보고 응원할 수 있어요.') + '</p>' +
+          (accepted.length ? '' : '<p class="demo-hint">먼저 체험해 보려면 메이트 추가에서 데모 메이트 코드 <strong>DE30DE30DE30DE</strong>를 입력해 보세요.</p>') + '</div>') +
       (auth ? '<div class="mate-account">' + button('delete-account', '메이트 계정 삭제', '', ' data-danger') + '</div>' : '') + '</section>';
   }
 
   function renderLogin(state) {
     const disabled = !state.configured || !state.ready || state.pending ? ' disabled' : '';
-    const providers = [['google', 'Google로 계속하기'], ['kakao', '카카오로 계속하기'], ['apple', 'Apple로 로그인']];
+    // Kakao stays hidden until its REST key is configured on the server.
+    const providers = [['apple', 'Apple로 로그인'], ['google', 'Google로 계속하기']];
     const choices = providers.map(([provider, label]) =>
       '<button type="button" class="login-provider login-provider-' + provider +
       '" data-mates-action="login" data-provider="' + provider + '"' + disabled + '>' + label + '</button>'
@@ -221,6 +223,9 @@
       '<p>친구를 연결하고 서로 공개한 목표에 응원할 수 있어요.</p>' +
       '<div class="login-providers">' + choices + '</div>' +
       '<p class="dialog-copy" aria-live="polite">' + app.escape(message) + '</p>' +
+      '<p class="login-terms">로그인하면 <button type="button" data-action="open-terms">이용약관</button>과 ' +
+      '<button type="button" data-action="open-privacy">개인정보처리방침</button>에 동의하게 돼요. ' +
+      '부적절한 콘텐츠와 괴롭힘은 허용되지 않아요.</p>' +
       (!state.configured ? button('hosted', '기존 웹 메이트 열기') : '') + '</div></section>';
   }
 
@@ -233,7 +238,8 @@
       button('copy', auth ? '내 코드 복사' : '초대 링크 복사') + '</div><form id="mate-invite-form">' +
       '<label class="field">친구 코드<input name="code" maxlength="30" autocapitalize="characters" spellcheck="false" value="' +
       app.escape(prefill) + '" required></label><p class="form-error" id="mate-dialog-error" role="alert"></p>' +
-      '<button type="submit" class="button primary mate-wide">연결 요청 보내기</button></form>');
+      '<button type="submit" class="button primary mate-wide">연결 요청 보내기</button></form>' +
+      '<p class="demo-hint">체험용 데모 메이트 코드: <strong>DE30DE30DE30DE</strong></p>');
     const form = document.getElementById('mate-invite-form');
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -423,7 +429,7 @@
       catch { app.toast('웹 메이트 화면을 열지 못했어요.'); }
       return;
     }
-    if (!data) return;
+    if (!data && action !== 'delete-account' && action !== 'delete-account-confirm') return;
     const code = control.dataset.mateCode;
     if (action === 'filter') {
       filter = code;
@@ -478,21 +484,31 @@
     }
     if (auth && action === 'report') {
       const goal = control.dataset.goalId;
-      app.dialog('콘텐츠 신고', '부적절한 목표나 사진을 알려 주세요. 운영자가 24시간 안에 확인하고 필요하면 삭제하거나 이용을 제한해요. 이 메이트를 더 보고 싶지 않으면 메이트 목표 공개 화면에서 연결을 해제할 수 있어요.',
+      app.dialog('콘텐츠 신고', '부적절한 목표나 사진을 알려 주세요. 신고한 내용은 바로 내 소식에서 숨겨지고, 운영자가 24시간 안에 확인해 삭제하거나 이용을 제한해요.',
         '<form id="mate-report-form"><label class="field">신고 이유<select name="reason">' +
         '<option value="abuse">욕설·괴롭힘</option><option value="sexual">음란·선정적 내용</option><option value="violence">폭력·위험한 내용</option>' +
         '<option value="spam">스팸·광고</option><option value="other">기타</option></select></label>' +
+        '<label class="check-line block-line"><input type="checkbox" name="block"> 이 메이트 차단하기 (연결이 끊기고 다시 연결할 수 없어요)</label>' +
         '<p class="form-error" id="mate-dialog-error" role="alert"></p><div class="dialog-actions">' +
         '<button type="button" class="button" data-action="close">취소</button><button type="submit" class="button primary">신고하기</button></div></form>');
       const form = document.getElementById('mate-report-form');
       form.addEventListener('submit', event => {
         event.preventDefault();
         submit(form, async () => {
-          await request('report', {code, id: goal, reason: form.elements.reason.value});
+          const blocking = form.elements.block.checked;
+          await request('report', {code, id: goal, reason: form.elements.reason.value, block: blocking});
+          if (blocking && filter === code) filter = '';
           app.close();
-          app.toast('신고를 접수했어요. 확인 후 조치할게요.');
+          app.toast(blocking ? '신고하고 차단했어요. 확인 후 조치할게요.' : '신고를 접수했어요. 확인 후 조치할게요.');
+          await load();
         });
       });
+      return;
+    }
+    if (action === 'block-ask') {
+      app.dialog('메이트 차단', '차단하면 연결이 끊기고 서로 공개한 목표와 사진이 사라져요. 상대는 다시 연결 요청을 보낼 수 없어요.',
+        '<div class="dialog-actions"><button type="button" class="button" data-action="close">취소</button>' +
+        button('block', '차단', code, ' data-danger') + '</div>');
       return;
     }
     if (action === 'unlink') {
@@ -509,6 +525,11 @@
       } else if (action === 'remove') {
         await request('remove', {code});
         app.close();
+      } else if (action === 'block') {
+        await request('block', {code});
+        if (filter === code) filter = '';
+        app.close();
+        app.toast('메이트를 차단했어요.');
       } else if (action === 'accept' || action === 'decline') {
         await request('respond', {code, accept: action === 'accept'});
       }
@@ -547,5 +568,5 @@
     flush();
   }
 
-  window.Mates = {configure, changed, render, open, homeMembers, refreshHome, boardFor};
+  window.Mates = {configure, changed, render, open, homeMembers, refreshHome, boardFor, signedIn: () => !!(auth && account)};
 })();

@@ -50,6 +50,17 @@ async function shareImage(blob, name) {
 if (Capacitor.getPlatform() === 'ios') {
   // Hide the ^ v ✓ bar that iOS puts above the keyboard.
   Keyboard.setAccessoryBarVisible({isVisible: false}).catch(() => {});
+  // The web view is not resized (resize: none). Instead, bottom sheets move up as soon as the
+  // keyboard starts to appear, in step with its animation.
+  const root = document.documentElement;
+  Keyboard.addListener('keyboardWillShow', ({keyboardHeight}) => {
+    root.style.setProperty('--keyboard', keyboardHeight + 'px');
+    root.classList.add('keyboard-open');
+  });
+  Keyboard.addListener('keyboardWillHide', () => {
+    root.style.setProperty('--keyboard', '0px');
+    root.classList.remove('keyboard-open');
+  });
 }
 
 if (Capacitor.isNativePlatform()) {
@@ -61,6 +72,7 @@ if (Capacitor.isNativePlatform()) {
     onBack: callback => {
       if (Capacitor.getPlatform() === 'android') App.addListener('backButton', callback);
     },
-    closeApp: () => App.exitApp()
+    closeApp: () => App.exitApp(),
+    openUrl: url => Browser.open({url})
   });
 }

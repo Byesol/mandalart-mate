@@ -10,11 +10,45 @@ const linkId = (a, b) => sortedPair(a, b).join('|');
 const postId = (owner, receiver, goal) => owner + '|' + receiver + '|' + goal;
 const photoKey = (user, goal) => 'goal-photos/' + encodeURIComponent(user) + '/' + goal + '.jpg';
 
+// A built-in sample mate. Anyone (including App Review) can add code DE30DE30DE30DE to try the mate feed.
+export const demoMate = {uid: 'demo:mate', code: 'DE30DE30DE30DE', name: '데모 메이트'};
+const demoGoals = [
+  ['core', '균형 잡힌 한 해', '중심 목표', 4, null],
+  ['0:main', '건강', '건강', 0, null],
+  ['0:0', '주 3회 30분 걷기', '건강', 0, '2026-12-14T09:00:00.000Z'],
+  ['0:1', '밤 12시 전에 자기', '건강', 0, null],
+  ['1:main', '성장', '성장', 1, null],
+  ['1:0', '한 달에 책 두 권 읽기', '성장', 1, '2026-12-10T12:00:00.000Z'],
+  ['1:1', '영어 회화 매일 10분', '성장', 1, null],
+  ['2:0', '주말에 가족과 산책', '관계', 2, '2026-12-13T05:00:00.000Z']
+];
+
 export function createMates(db, bucket) {
   const profiles = db.collection('profiles');
   const codes = db.collection('codes');
   const links = db.collection('links');
   const posts = db.collection('posts');
+
+  async function ensureDemo() {
+    await Promise.all([
+      profiles.doc(demoMate.uid).set({code: demoMate.code, name: demoMate.name}),
+      codes.doc(demoMate.code).set({uid: demoMate.uid})
+    ]);
+  }
+  const demoReady = ensureDemo().catch(error => console.error('demo mate setup failed', error));
+
+  async function connectDemo(user) {
+    await demoReady;
+    const now = new Date().toISOString();
+    const [low, high] = sortedPair(user, demoMate.uid);
+    const batch = db.batch();
+    batch.set(links.doc(linkId(user, demoMate.uid)), {low, high, members: [low, high], requester: user, status: 'accepted'});
+    for (const [goalId, title, area, tint, doneAt] of demoGoals) {
+      batch.set(posts.doc(postId(demoMate.uid, user, goalId)), {owner: demoMate.uid, receiver: user, goalId, title, area, tint,
+        doneAt, allowPhoto: false, hasPhoto: false, updatedAt: doneAt ?? now, cheer: null});
+    }
+    await batch.commit();
+  }
 
   async function ensureProfile(user) {
     const old = await profiles.doc(user).get();
@@ -76,14 +110,15 @@ export function createMates(db, bucket) {
     ]);
     const own = ownDocs.docs.map(postData);
     const incoming = receivedDocs.docs.map(postData);
-    const peers = linkDocs.docs.map(doc => (doc.get('low') === user ? doc.get('high') : doc.get('low')));
+    const visibleLinks = linkDocs.docs.filter(doc => doc.get('status') !== 'blocked');
+    const peers = visibleLinks.map(doc => (doc.get('low') === user ? doc.get('high') : doc.get('low')));
     const people = await profilesById([...peers, ...own.map(post => post.receiver), ...incoming.map(post => post.owner)]);
-    const connections = linkDocs.docs.map((doc, index) => ({...people.get(peers[index]), status: doc.get('status'),
+    const connections = visibleLinks.map((doc, index) => ({...people.get(peers[index]), status: doc.get('status'),
       outgoing: doc.get('requester') === user ? 1 : 0})).filter(item => item.code)
       .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
     const selected = own.filter(post => people.has(post.receiver))
       .map(post => ({code: people.get(post.receiver).code, id: post.id, allowPhoto: post.allowPhoto ? 1 : 0}));
-    const feed = incoming.filter(post => people.has(post.owner))
+    const feed = incoming.filter(post => people.has(post.owner) && !post.hidden)
       .sort((a, b) => (b.doneAt ?? b.updatedAt).localeCompare(a.doneAt ?? a.updatedAt) || a.id.localeCompare(b.id))
       .slice(0, 160)
       .map(post => ({...people.get(post.owner), id: post.id, title: post.title, area: post.area, tint: post.tint,
@@ -189,6 +224,14 @@ export function createMates(db, bucket) {
     return [...one.docs, ...two.docs];
   }
 
+  async function block(user, peerId) {
+    const [low, high] = sortedPair(user, peerId);
+    const batch = db.batch();
+    for (const doc of await removePairPosts(user, peerId)) batch.delete(doc.ref);
+    batch.set(links.doc(linkId(user, peerId)), {low, high, members: [low, high], requester: user, blocker: user, status: 'blocked'});
+    await batch.commit();
+  }
+
   async function update(user, route, data) {
     if (route === 'sharing') return sharing(user, data);
     if (route === 'goal') return updateGoal(user, data);
@@ -206,9 +249,17 @@ export function createMates(db, bucket) {
       const peer = await profileByCode(data.code);
       if (!peer) throw new HttpError(404, '메이트 코드를 찾을 수 없어요.');
       if (peer.id === user) throw new HttpError(400, '내 코드는 등록할 수 없어요.');
+      const ref = links.doc(linkId(user, peer.id));
+      const existing = await ref.get();
+      if (existing.exists && existing.get('status') === 'blocked') {
+        // Only the person who blocked can reconnect; a blocked person's request is silently ignored.
+        if (existing.get('blocker') !== user) return;
+        await ref.delete();
+      }
+      if (peer.id === demoMate.uid) return connectDemo(user);
       const [low, high] = sortedPair(user, peer.id);
       try {
-        await links.doc(linkId(user, peer.id)).create({low, high, members: [low, high], requester: user, status: 'pending'});
+        await ref.create({low, high, members: [low, high], requester: user, status: 'pending'});
       } catch (error) {
         if (error.code !== 6) throw error;
       }
@@ -219,6 +270,8 @@ export function createMates(db, bucket) {
       if (!peer) throw new HttpError(404, '메이트를 찾을 수 없어요.');
       const ref = links.doc(linkId(user, peer.id));
       if (route === 'remove') {
+        const link = await ref.get();
+        if (link.exists && link.get('status') === 'blocked' && link.get('blocker') !== user) return;
         const batch = db.batch();
         batch.delete(ref);
         for (const doc of await removePairPosts(user, peer.id)) batch.delete(doc.ref);
@@ -237,11 +290,21 @@ export function createMates(db, bucket) {
       const peer = await findMate(user, data.code);
       const reasons = new Set(['abuse', 'sexual', 'violence', 'spam', 'other']);
       if (typeof data.id !== 'string' || !goalPattern.test(data.id) || !reasons.has(data.reason)) throw new HttpError(400, '신고 내용을 확인해 주세요.');
-      const post = await posts.doc(postId(peer.id, user, data.id)).get();
+      const ref = posts.doc(postId(peer.id, user, data.id));
+      const post = await ref.get();
       await db.collection('reports').add({reporter: user, owner: peer.id, goalId: data.id, reason: data.reason,
         title: post.exists ? post.get('title') : null, hasPhoto: post.exists ? post.get('hasPhoto') === true : false,
-        createdAt: new Date().toISOString(), status: 'open'});
-      console.error('MATE_REPORT', JSON.stringify({owner: peer.id, goalId: data.id, reason: data.reason}));
+        block: data.block === true, createdAt: new Date().toISOString(), status: 'open'});
+      // The reported post disappears from the reporter's feed right away.
+      if (post.exists) await ref.update({hidden: true});
+      console.error('MATE_REPORT', JSON.stringify({owner: peer.id, goalId: data.id, reason: data.reason, block: data.block === true}));
+      if (data.block === true) await block(user, peer.id);
+      return;
+    }
+    if (route === 'block') {
+      const peer = await profileByCode(data.code);
+      if (!peer || peer.id === user) throw new HttpError(404, '메이트를 찾을 수 없어요.');
+      await block(user, peer.id);
       return;
     }
     if (route === 'cheer') {

@@ -364,3 +364,17 @@ dialog::backdrop { background: #030306bc; }
 
 .home-self.home-other { background: #2b2b2b; color: var(--ink); }
 .mate-feed-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+dialog { transform: translateY(calc(-1 * var(--keyboard, 0px))); transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+  max-height: min(89dvh, calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - 12px)); }
+.keyboard-open #dialog-body { padding-bottom: 13px; }
+.settings-list { display: grid; gap: 8px; }
+.settings-list .button { justify-content: flex-start; width: 100%; }
+.settings-group { margin: 14px 0 6px; color: var(--subtle); font-size: .78rem; font-weight: 760; }
+.settings-version { margin-top: 14px; color: var(--subtle); font-size: .78rem; text-align: center; }
+.topbar-actions { display: flex; gap: 6px; align-items: center; }
+.login-terms { margin-top: 10px; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+.login-terms button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; }
+.check-line.block-line { margin-top: 8px; }
+.demo-hint { margin-top: 10px; color: var(--muted); font-size: .8rem; }
+.demo-hint strong { color: var(--ink); letter-spacing: .04em; }
