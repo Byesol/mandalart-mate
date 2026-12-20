@@ -97,10 +97,6 @@
     return locate(board, groupIndex + ':' + item);
   }
 
-  function actionEntries(board) {
-    return board.goals.flatMap((group, groupIndex) => group.actions.map((goal, index) => locate(board, groupIndex + ':' + index)));
-  }
-
   function populatedGoals(board) {
     return [locate(board, 'core'), ...board.goals.flatMap((group, index) => [
       locate(board, index + ':main'),
@@ -108,13 +104,15 @@
     ])].filter(entry => filled(entry.goal));
   }
 
+  // Every goal written on the board counts once: the core goal, each area goal and each action.
+  // Area goals appear twice on the 9x9 grid but are one goal.
   function progress(board) {
-    const actions = actionEntries(board).filter(entry => filled(entry.goal));
-    const completed = populatedGoals(board)
+    const goals = populatedGoals(board);
+    const completed = goals
       .filter(entry => entry.goal.doneAt)
       .sort((a, b) => Date.parse(b.goal.doneAt) - Date.parse(a.goal.doneAt));
-    const done = actions.filter(entry => entry.goal.doneAt).length;
-    const total = actions.length;
+    const done = completed.length;
+    const total = goals.length;
     return {total, done, completed, percent: total ? Math.round((done / total) * 100) : 0};
   }
 
