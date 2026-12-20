@@ -26,6 +26,8 @@
     compass: '<circle cx="12" cy="12" r="9"/><path d="m15.6 8.4-2.2 5-5 2.2 2.2-5 5-2.2Z"/>',
     download: '<path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+    bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     doc: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
     shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/>'
@@ -34,7 +36,7 @@
     ['board', 'grid', '홈'],
     ['areas', 'list', '목표 영역'],
     ['mates', 'people', '메이트'],
-    ['completed', 'checkCircle', '완료 기록']
+    ['alerts', 'bell', '알림']
   ];
 
   let board = model.createBoard();
@@ -42,10 +44,7 @@
   let activeBoard = 0;
   let view = 'board';
   let activeGroup = null;
-  let homeMate = '';
   let matePreview = null;
-  let mateError = '';
-  let homeRequest = 0;
   let toastTimer;
   let dbPromise;
   let loading = true;
@@ -408,12 +407,21 @@
   const completedDate = new Intl.DateTimeFormat('ko-KR', {year: 'numeric', month: 'long', day: 'numeric'});
 
   function navMarkup() {
+    const unread = window.Mates?.unreadCount?.() ?? 0;
     return navigation.map(([id, symbol, label]) => {
       const action = 'data-view="' + id + '"';
-      const current = id === view ? ' aria-current="page"' : '';
-      return '<button type="button" class="nav-button" ' + action + current + '><span class="nav-icon">' + icon(symbol) + '</span><span>' + label + '</span></button>';
-    }).join('') + '<button type="button" class="nav-button nav-add" data-action="new"><span class="nav-icon">' +
-      icon('plus') + '</span><span>새 목표</span></button>';
+      const selected = id === view || (id === 'areas' && view === 'completed');
+      const current = selected ? ' aria-current="page"' : '';
+      const badge = id === 'alerts' && unread ? '<span class="nav-badge" aria-label="새 알림 ' + unread + '개">' + (unread > 9 ? '9+' : unread) + '</span>' : '';
+      return '<button type="button" class="nav-button" ' + action + current + '><span class="nav-icon">' + icon(symbol) + badge +
+        '</span><span>' + label + '</span></button>';
+    }).join('');
+  }
+
+  function updateNav() {
+    const nav = navMarkup();
+    $('desktop-nav').innerHTML = nav;
+    $('mobile-nav').innerHTML = nav;
   }
 
   function areaStyle(index) {
@@ -443,8 +451,13 @@
         '<span class="area-card-head">' + areaIcon(index) + '<span class="area-copy"><strong>' + escape(groupLabel(index)) +
         '</strong><small>' + progress.label + '</small></span></span>' + progress.meter + '</button>';
     }).join('');
-    return '<section class="areas-page" aria-labelledby="areas-title"><div class="page-heading">' +
-      '<div><h1 id="areas-title">목표 영역</h1><p>실행 목표를 관리할 영역을 고르세요.</p></div></div>' +
+    const completed = model.progress(board).completed.length;
+    return '<nav class="board-rail" aria-label="내 목표판">' + homeRail() + '</nav>' +
+      '<section class="areas-page" aria-labelledby="areas-title"><div class="page-heading">' +
+      '<div><h1 id="areas-title">목표 영역</h1><p>' + escape(boardName(board, activeBoard)) + ' · 실행 목표를 관리할 영역을 고르세요.</p></div></div>' +
+      '<button type="button" class="completed-entry" data-view="completed"><span class="completed-entry-icon">' + icon('checkCircle') +
+      '</span><span class="completed-entry-copy"><strong>완료 기록</strong><small>' + (completed ? '완료한 목표 ' + completed + '개를 날짜별로 봐요' : '완료한 목표가 여기에 쌓여요') +
+      '</small></span>' + icon('chevron') + '</button>' +
       '<div class="area-cards-heading"><span>8개 영역</span></div>' +
       '<div class="area-grid">' + cards + '</div></section>';
   }
@@ -454,7 +467,8 @@
     return '<section class="board-lead"><div><h1>내 만다라트</h1><button class="board-core" type="button" data-edit="core">' +
       icon('target') + '<span>' + escape(title) + '</span>' + icon(board.core.text ? 'edit' : 'plus') + '</button></div>' +
       '<div class="board-progress"><strong>' + stats.percent + '%</strong><progress max="100" value="' + stats.percent +
-      '" aria-label="실행 목표 진행률"></progress><small>' + stats.done + ' / ' + stats.total + ' 완료</small></div></section>';
+      '" aria-label="실행 목표 진행률"></progress><small>' + (stats.total ? '실행 목표 ' + stats.total + '개 중 ' + stats.done + '개 완료' :
+      '실행 목표를 채워 보세요') + '</small></div></section>';
   }
 
   function renderGridBlock(block, source = board, readonly = false) {
@@ -518,36 +532,40 @@
       '<p class="board-hint">칸을 눌러 목표와 사진을 넣으세요.</p>';
   }
 
-  function matePanel() {
-    const back = '<button type="button" class="button secondary back-area" data-view="mates">' + icon('people') + '메이트</button>';
-    if (mateError) {
-      return back + '<div class="panel"><p class="empty-note">' + escape(mateError) + '</p>' +
-        '<button type="button" class="button secondary" data-action="refresh-mate">다시 불러오기</button></div>';
-    }
-    const known = window.Mates.homeMembers().find(mate => mate.code === homeMate);
-    const preview = matePreview;
-    const name = preview?.name ?? known?.name ?? '메이트';
-    return back + '<div class="page-heading friend-heading"><div><h1>' + escape(name) + '님의 만다라트</h1><p>' +
-      (preview ? '나에게 공개한 목표 ' + preview.posts.length + '개' : '목표를 불러오는 중이에요.') +
-      '</p></div></div>' + (preview ? renderGrid(toMateBoard(preview), true) : '');
-  }
-
-  async function loadMateBoard() {
-    const request = ++homeRequest;
-    const key = homeMate;
-    if (!key) return;
+  // Renders a mate's 9×9 board into the Mates tab (#mate-board-slot), cached briefly so switching tabs feels instant.
+  let mateCache = null;
+  async function fillMateBoard(code, force = false) {
+    const paint = () => {
+      const slot = $('mate-board-slot');
+      if (!slot || slot.dataset.code !== code) return;
+      if (mateCache?.code === code && mateCache.error) {
+        slot.innerHTML = '<div class="panel"><p class="empty-note">' + escape(mateCache.error) + '</p>' +
+          '<button type="button" class="button secondary" data-action="refresh-mate" data-code="' + escape(code) + '">다시 불러오기</button></div>';
+        return;
+      }
+      const preview = mateCache?.code === code ? mateCache.preview : null;
+      if (!preview) {
+        slot.innerHTML = '<p class="panel empty-note" aria-live="polite">목표판을 불러오는 중이에요.</p>';
+        return;
+      }
+      matePreview = preview;
+      const done = preview.posts.filter(post => post.doneAt).length;
+      const shared = toMateBoard(preview);
+      const core = preview.posts.find(post => post.id === 'core');
+      slot.innerHTML = '<div class="mate-board-summary"><span>' + icon('target') + escape(core?.title || '중심 목표 비공개') + '</span><small>공개 ' +
+        preview.posts.length + '개 · 완료 ' + done + '개</small></div>' + renderGrid(shared, true) +
+        (preview.posts.length ? '' : '<p class="board-hint">아직 나에게 공개한 목표가 없어요.</p>');
+    };
+    const fresh = mateCache?.code === code && !mateCache.error && Date.now() - mateCache.at < 20_000;
+    paint();
+    if (fresh && !force) return;
     try {
-      const next = await window.Mates.boardFor(key);
-      if (request !== homeRequest || homeMate !== key) return;
-      matePreview = next;
-      mateError = '';
+      const preview = await window.Mates.boardFor(code);
+      mateCache = {code, preview, at: Date.now()};
     } catch (reason) {
-      if (request !== homeRequest || homeMate !== key) return;
-      matePreview = null;
-      mateError = reason.message;
+      mateCache = {code, error: reason.message, at: Date.now()};
     }
-    const target = $('mate-board');
-    if (target) target.innerHTML = matePanel();
+    paint();
   }
 
   function openMateGoal(id) {
@@ -582,7 +600,9 @@
       '<div><h1>' + escape(title) + '</h1><p>' + progress.label + '</p></div>' +
       '<button type="button" class="icon-button" data-edit="' + index + ':main" aria-label="영역 목표 편집">' +
       icon(group.main.text ? 'edit' : 'plus') + '</button></div>' + progress.meter + '</section>' +
-      '<section aria-labelledby="tasks-title"' + areaStyle(index) + '><div class="section-heading"><h2 id="tasks-title">실행 목표</h2></div>' +
+      '<section aria-labelledby="tasks-title"' + areaStyle(index) + '><div class="section-heading"><h2 id="tasks-title">실행 목표</h2>' +
+      (model.nextGroupSlot(board, index) ? '<button type="button" class="button secondary add-task" data-action="new">' + icon('plus') +
+        (group.main.text ? '실행 목표 추가' : '영역 목표 정하기') + '</button>' : '') + '</div>' +
       (tasks ? '<div class="task-list">' + tasks + '</div>' : '<p class="panel empty-note">아직 실행 목표가 없어요.</p>') + '</section>' +
       '<details class="area-board" data-area="' + index + '"><summary>' + icon('grid') + '3×3으로 보기</summary>' +
       renderGridBlock(group.block) + '</details>';
@@ -606,18 +626,23 @@
     const lists = Array.from(days, ([date, items]) =>
       '<section class="completed-day"><h2>' + escape(date) + '</h2><div class="completed-list">' +
       items.map(recentRow).join('') + '</div></section>').join('');
-    return '<div class="completed-header"><h1>완료 기록</h1><p>' + entries.length + '개 완료</p></div>' +
+    return '<button type="button" class="button secondary back-area" data-view="areas">' + icon('list') + '목표 영역</button>' +
+      '<div class="completed-header"><h1>완료 기록</h1><p>' + escape(boardName(board, activeBoard)) + ' · ' + entries.length + '개 완료</p></div>' +
       (lists || '<section class="panel"><p class="empty-note">아직 완료한 목표가 없어요.</p></section>');
   }
 
   function render() {
     const stats = model.progress(board);
     const nav = navMarkup();
-    document.querySelector('[data-action="images"]').hidden = !!homeMate;
+    document.querySelector('[data-action="images"]').hidden = view === 'mates' || view === 'alerts';
     $('desktop-nav').innerHTML = nav;
     $('mobile-nav').innerHTML = nav;
     if (view === 'mates') {
-      $('main-view').innerHTML = homeMate ? '<div id="mate-board">' + matePanel() + '</div>' : window.Mates.render();
+      $('main-view').innerHTML = window.Mates.render();
+      return;
+    }
+    if (view === 'alerts') {
+      $('main-view').innerHTML = window.Mates.renderAlerts();
       return;
     }
     if (view === 'completed') {
@@ -1068,13 +1093,8 @@
     const fragment = location.hash;
     const area = /^#area-([1-8])$/.exec(fragment);
     const mate = /^#mate-([A-F0-9]{14})$/.exec(fragment);
-    const code = mate?.[1] ?? '';
-    if (code !== homeMate) {
-      matePreview = null;
-      mateError = '';
-    }
-    homeMate = code;
-    view = fragment === '#completed' ? 'completed' : fragment === '#mates' || mate ? 'mates' :
+    if (mate) window.Mates.select(mate[1]);
+    view = fragment === '#completed' ? 'completed' : fragment === '#mates' || mate ? 'mates' : fragment === '#alerts' ? 'alerts' :
       fragment === '#areas' || area ? 'areas' : 'board';
     activeGroup = area ? Number(area[1]) - 1 : null;
   }
@@ -1084,8 +1104,8 @@
     render();
     window.scrollTo(0, 0);
     $('main').focus({preventScroll: true});
-    if (view === 'mates' && !homeMate) window.Mates.open();
-    if (homeMate) loadMateBoard();
+    if (view === 'mates' || view === 'alerts') window.Mates.open();
+    if (view === 'alerts') window.Mates.markSeen();
   }
 
   function goTo(fragment) {
@@ -1307,9 +1327,8 @@
         else switchView('areas');
         break;
       case 'refresh-mate':
-        mateError = '';
-        $('mate-board').innerHTML = matePanel();
-        loadMateBoard();
+        mateCache = null;
+        if (control.dataset.code) fillMateBoard(control.dataset.code, true);
         break;
       case 'share':
         openShare();
@@ -1395,18 +1414,19 @@
     loading = false;
     window.Mates.configure({
       board: () => boards[0], label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
-      refreshHome: () => {}, openExternal,
+      refreshHome: () => {}, openExternal, badge: updateNav, fillMateBoard,
       openBoard: code => goTo('#mate-' + code),
       accountChanged: () => {
         if (dialog.open && !savePending) closeDialog();
-        if (homeMate) switchView('mates');
-        else render();
+        mateCache = null;
+        render();
       }
     });
     readScreen();
     render();
-    if (view === 'mates' && !homeMate) window.Mates.open();
-    if (homeMate) loadMateBoard();
+    if (view === 'mates' || view === 'alerts') window.Mates.open();
+    if (view === 'alerts') window.Mates.markSeen();
+    window.Mates.refreshHome();
     cloud.start();
     native?.onBack(({canGoBack}) => {
       if (savePending) return;

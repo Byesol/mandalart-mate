@@ -12,16 +12,24 @@ const photoKey = (user, goal) => 'goal-photos/' + encodeURIComponent(user) + '/'
 
 // A built-in sample mate. Anyone (including App Review) can add code DE30DE30DE30DE to try the mate feed.
 export const demoMate = {uid: 'demo:mate', code: 'DE30DE30DE30DE', name: '데모 메이트'};
-const demoGoals = [
-  ['core', '균형 잡힌 한 해', '중심 목표', 4, null],
-  ['0:main', '건강', '건강', 0, null],
-  ['0:0', '주 3회 30분 걷기', '건강', 0, '2026-12-14T09:00:00.000Z'],
-  ['0:1', '밤 12시 전에 자기', '건강', 0, null],
-  ['1:main', '성장', '성장', 1, null],
-  ['1:0', '한 달에 책 두 권 읽기', '성장', 1, '2026-12-10T12:00:00.000Z'],
-  ['1:1', '영어 회화 매일 10분', '성장', 1, null],
-  ['2:0', '주말에 가족과 산책', '관계', 2, '2026-12-13T05:00:00.000Z']
+const DEMO_VERSION = 2;
+const demoAreas = [
+  ['건강', [['주 3회 30분 러닝', '2026-12-15'], ['밤 12시 전에 자기', null], ['물 하루 2L', '2026-12-08'], ['매일 스트레칭 10분', null], ['건강검진 받기', '2026-11-20']]],
+  ['성장', [['한 달에 책 두 권', '2026-12-10'], ['영어 회화 매일 10분', null], ['자격증 하나 따기', null], ['블로그 월 2회 쓰기', '2026-12-01']]],
+  ['관계', [['부모님께 주 1회 전화', '2026-12-14'], ['친구 생일 챙기기', null], ['주말 가족 산책', '2026-12-13']]],
+  ['일', [['사이드 프로젝트 출시', null], ['매주 업무 회고', '2026-12-12'], ['발표 한 번 도전', null]]],
+  ['돈', [['월급 30% 저축', '2026-12-05'], ['가계부 쓰기', null], ['비상금 300만 원', null]]],
+  ['취미', [['기타 코드 10개', null], ['새 요리 한 달에 하나', '2026-12-09'], ['사진 전시 가 보기', null]]],
+  ['마음', [['감사 일기 3줄', '2026-12-16'], ['명상 5분', null], ['일요일 디지털 디톡스', null]]],
+  ['생활', [['아침 7시 기상', null], ['주 1회 방 정리', '2026-12-07'], ['장보기 목록 쓰기', null]]]
 ];
+const demoBlocks = [0, 1, 2, 3, 5, 6, 7, 8];
+const demoGoals = [['core', '건강하고 단단한 한 해', '중심 목표', 4, null]];
+demoAreas.forEach(([area, actions], index) => {
+  demoGoals.push([index + ':main', area, '영역 목표', demoBlocks[index], null]);
+  actions.forEach(([title, done], position) =>
+    demoGoals.push([index + ':' + position, title, area, demoBlocks[index], done ? done + 'T09:00:00.000Z' : null]));
+});
 
 export function createMates(db, bucket) {
   const profiles = db.collection('profiles');
@@ -41,11 +49,18 @@ export function createMates(db, bucket) {
     await demoReady;
     const now = new Date().toISOString();
     const [low, high] = sortedPair(user, demoMate.uid);
+    const ref = links.doc(linkId(user, demoMate.uid));
+    const old = await ref.get();
+    const existing = await posts.where('owner', '==', demoMate.uid).where('receiver', '==', user).get();
+    const keep = new Set(demoGoals.map(goal => goal[0]));
     const batch = db.batch();
-    batch.set(links.doc(linkId(user, demoMate.uid)), {low, high, members: [low, high], requester: user, status: 'accepted'});
+    batch.set(ref, {low, high, members: [low, high], requester: user, status: 'accepted', demoVersion: DEMO_VERSION,
+      createdAt: old.exists ? old.get('createdAt') ?? now : now, acceptedAt: old.exists ? old.get('acceptedAt') ?? now : now});
+    for (const doc of existing.docs) if (!keep.has(doc.get('goalId'))) batch.delete(doc.ref);
     for (const [goalId, title, area, tint, doneAt] of demoGoals) {
+      // merge keeps any cheer the user already sent
       batch.set(posts.doc(postId(demoMate.uid, user, goalId)), {owner: demoMate.uid, receiver: user, goalId, title, area, tint,
-        doneAt, allowPhoto: false, hasPhoto: false, updatedAt: doneAt ?? now, cheer: null});
+        doneAt, allowPhoto: false, hasPhoto: false, updatedAt: doneAt ?? now}, {merge: true});
     }
     await batch.commit();
   }
@@ -101,8 +116,15 @@ export function createMates(db, bucket) {
 
   const postData = doc => ({...doc.data(), id: doc.get('goalId')});
 
-  async function state(user) {
+  async function state(user, retried = false) {
     const profile = await ensureProfile(user);
+    if (!retried) {
+      const demo = await links.doc(linkId(user, demoMate.uid)).get();
+      if (demo.exists && demo.get('status') === 'accepted' && demo.get('demoVersion') !== DEMO_VERSION) {
+        await connectDemo(user);
+        return state(user, true);
+      }
+    }
     const [linkDocs, ownDocs, receivedDocs] = await Promise.all([
       links.where('members', 'array-contains', user).get(),
       posts.where('owner', '==', user).get(),
@@ -114,7 +136,8 @@ export function createMates(db, bucket) {
     const peers = visibleLinks.map(doc => (doc.get('low') === user ? doc.get('high') : doc.get('low')));
     const people = await profilesById([...peers, ...own.map(post => post.receiver), ...incoming.map(post => post.owner)]);
     const connections = visibleLinks.map((doc, index) => ({...people.get(peers[index]), status: doc.get('status'),
-      outgoing: doc.get('requester') === user ? 1 : 0})).filter(item => item.code)
+      outgoing: doc.get('requester') === user ? 1 : 0, createdAt: doc.get('createdAt') ?? null, acceptedAt: doc.get('acceptedAt') ?? null}))
+      .filter(item => item.code)
       .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
     const selected = own.filter(post => people.has(post.receiver))
       .map(post => ({code: people.get(post.receiver).code, id: post.id, allowPhoto: post.allowPhoto ? 1 : 0}));
@@ -125,8 +148,8 @@ export function createMates(db, bucket) {
         doneAt: post.doneAt ?? null, updatedAt: post.updatedAt, hasPhoto: post.allowPhoto && post.hasPhoto ? 1 : 0,
         cheer: post.cheer ?? null}));
     const received = own.filter(post => post.cheer && people.has(post.receiver))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20)
-      .map(post => ({...people.get(post.receiver), title: post.title, cheer: post.cheer}));
+      .sort((a, b) => (b.cheerAt ?? b.updatedAt).localeCompare(a.cheerAt ?? a.updatedAt)).slice(0, 30)
+      .map(post => ({...people.get(post.receiver), id: post.id, title: post.title, cheer: post.cheer, cheerAt: post.cheerAt ?? null}));
     return {profile, connections, selected, posts: feed, received};
   }
 
@@ -259,7 +282,7 @@ export function createMates(db, bucket) {
       if (peer.id === demoMate.uid) return connectDemo(user);
       const [low, high] = sortedPair(user, peer.id);
       try {
-        await ref.create({low, high, members: [low, high], requester: user, status: 'pending'});
+        await ref.create({low, high, members: [low, high], requester: user, status: 'pending', createdAt: new Date().toISOString()});
       } catch (error) {
         if (error.code !== 6) throw error;
       }
@@ -281,7 +304,7 @@ export function createMates(db, bucket) {
       await db.runTransaction(async tx => {
         const link = await tx.get(ref);
         if (!link.exists || link.get('requester') !== peer.id || link.get('status') !== 'pending') return;
-        if (data.accept === true) tx.update(ref, {status: 'accepted'});
+        if (data.accept === true) tx.update(ref, {status: 'accepted', acceptedAt: new Date().toISOString()});
         else tx.delete(ref);
       });
       return;
@@ -314,7 +337,7 @@ export function createMates(db, bucket) {
       }
       const ref = posts.doc(postId(peer.id, user, data.id));
       await db.runTransaction(async tx => {
-        if ((await tx.get(ref)).exists) tx.update(ref, {cheer: data.cheer});
+        if ((await tx.get(ref)).exists) tx.update(ref, {cheer: data.cheer, cheerAt: data.cheer ? new Date().toISOString() : null});
       });
       return;
     }

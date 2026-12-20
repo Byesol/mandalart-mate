@@ -67,6 +67,7 @@
     }).finally(() => {
       if (loading === operation) loading = undefined;
       if (refresh && account === owner) repaint();
+      if (account === owner) app.badge?.();
     });
     loading = operation;
     return operation;
@@ -167,45 +168,148 @@
         '" data-goal-id="' + post.id + '">신고</button>' : '') + '</div></article>';
   }
 
+  const tones = ['#fcf5dd', '#e1fb78', '#ffdb78', '#bce4fd', '#ffd0bd', '#d8c9fb', '#b6ecd8', '#f6c9e2'];
+
+  function mateRail(accepted) {
+    const chips = accepted.map((friend, index) => {
+      const initial = Array.from(friend.name.trim())[0] || 'M';
+      return '<button class="home-avatar-button" type="button" data-mates-action="filter" data-mate-code="' + friend.code +
+        '" aria-pressed="' + (filter === friend.code) + '"><span class="home-avatar" style="--avatar-tone:' + tones[index % tones.length] + '">' +
+        app.escape(initial) + '</span><span class="home-avatar-name">' + app.escape(friend.name) + '</span></button>';
+    }).join('');
+    return '<nav class="board-rail" aria-label="메이트"><div class="home-avatars">' +
+      '<button class="home-avatar-button" type="button" data-mates-action="filter" data-mate-code="" aria-pressed="' + !filter +
+      '"><span class="home-avatar home-self">' + app.icon('people') + '</span><span class="home-avatar-name">소식</span></button>' + chips +
+      '<button class="home-avatar-button" type="button" data-mates-action="invite"><span class="home-avatar home-add">' + app.icon('plus') +
+      '</span><span class="home-avatar-name">메이트 추가</span></button></div></nav>';
+  }
+
   function render() {
     if (auth && !account) return renderLogin(auth.state());
     if (auth) queueMicrotask(hydratePhotos);
-    const heading = '<div class="mate-heading"><h1>메이트</h1>' +
-      '<div class="mate-heading-actions">' + (auth ? button('logout', '로그아웃') : '') +
-      (data ? button('invite', app.icon('plus') + '메이트 추가') : '') + '</div></div>';
     if (!data) {
       const prompt = error ? '<div class="panel"><p class="empty-note">' + app.escape(error) + '</p>' +
         button('retry', '다시 불러오기') + '</div>' : '<p class="panel empty-note" aria-live="polite">메이트를 불러오는 중이에요.</p>';
-      return '<section class="mates-page">' + heading + prompt + '</section>';
+      return '<section class="mates-page"><div class="mate-heading"><h1>메이트</h1></div>' + prompt + '</section>';
     }
     const accepted = data.connections.filter(friend => friend.status === 'accepted');
-    const pendingRequests = data.connections.filter(friend => friend.status === 'pending');
-    const friends = accepted.map(friend => '<button type="button" class="mate-filter" data-mates-action="filter" data-mate-code="' +
-      friend.code + '" aria-pressed="' + (filter === friend.code) + '">' + avatar(friend.name) + '<span>' +
-      app.escape(friend.name) + '</span></button>').join('');
-    const requests = pendingRequests.map(friend => '<div class="mate-request">' + avatar(friend.name) + '<strong>' +
-      app.escape(friend.name) + '</strong>' + (friend.outgoing ? '<span class="mate-muted">응답 대기</span>' :
-        button('accept', '수락', friend.code) + button('decline', '거절', friend.code)) + '</div>').join('');
     const current = accepted.find(friend => friend.code === filter);
-    const posts = data.posts.filter(post => !filter || post.code === filter);
-    const received = (data.received ?? []).filter(item => !filter || item.code === filter);
-    const thanks = received.slice(0, 4).map(item => '<div class="mate-thanks-row">' +
-      reactions[item.cheer] + ' <strong>' + app.escape(item.name) + '</strong> · ' + app.escape(item.title) + '</div>').join('');
-    return '<section class="mates-page">' + heading + '<div class="mate-profile">' + avatar(data.profile.name) +
-      '<div><strong>' + app.escape(data.profile.name) + '</strong><small>메이트 ' + accepted.length + '명</small></div>' +
+    if (filter && !current) filter = '';
+    const rail = mateRail(accepted);
+    if (current) {
+      const posts = data.posts.filter(post => post.code === current.code);
+      queueMicrotask(() => app.fillMateBoard(current.code));
+      return '<section class="mates-page">' + rail +
+        '<div class="mate-heading"><h1>' + app.escape(current.name) + '님의 만다라트</h1></div>' +
+        '<div id="mate-board-slot" data-code="' + current.code + '"></div>' +
+        '<div class="mate-actions">' + button('sharing', app.icon('share') + '내 목표 공개 설정', current.code) +
+        button('block-ask', '차단', current.code) + '</div>' +
+        '<div class="mate-feed-heading"><h2>' + app.escape(current.name) + '님의 소식</h2></div>' +
+        (posts.length ? '<div class="mate-feed">' + posts.map(feedCard).join('') + '</div>' :
+          '<div class="panel"><p class="empty-note">아직 공개한 목표가 없어요.</p></div>') + '</section>';
+    }
+    const outgoing = data.connections.filter(friend => friend.status === 'pending' && friend.outgoing);
+    const incoming = data.connections.filter(friend => friend.status === 'pending' && !friend.outgoing);
+    const waiting = outgoing.map(friend => '<div class="mate-request">' + avatar(friend.name) + '<strong>' +
+      app.escape(friend.name) + '</strong><span class="mate-muted">응답 대기</span></div>').join('');
+    const requests = incoming.map(friend => '<div class="mate-request">' + avatar(friend.name) + '<strong>' + app.escape(friend.name) +
+      '</strong>' + button('accept', '수락', friend.code) + button('decline', '거절', friend.code) + '</div>').join('');
+    return '<section class="mates-page">' + rail +
+      '<div class="mate-heading"><h1>메이트</h1>' + button('invite', app.icon('plus') + '메이트 추가') + '</div>' +
+      '<div class="mate-profile">' + avatar(data.profile.name) +
+      '<div><strong>' + app.escape(data.profile.name) + '</strong><small>내 코드 ' + data.profile.code + ' · 메이트 ' + accepted.length + '명</small></div>' +
       '<button type="button" class="icon-button" data-mates-action="name" aria-label="내 닉네임 편집">' + app.icon('edit') + '</button></div>' +
-      (requests ? '<section class="mate-requests"><h2>연결 요청</h2>' + requests + '</section>' : '') +
-      (friends ? '<div class="mate-filters" role="group" aria-label="메이트별 소식"><button class="mate-filter" type="button" data-mates-action="filter" data-mate-code="" aria-pressed="' + (!filter) +
-        '"><span class="mate-avatar all-mates">' + app.icon('people') + '</span><span>모두</span></button>' + friends + '</div>' : '') +
-      '<div class="mate-feed-heading"><h2>' + (current ? app.escape(current.name) + '님의 목표' : '메이트 소식') + '</h2>' +
-      '<div class="mate-feed-actions">' + (current ? button('board', '목표판 보기', filter) + button('block-ask', '차단', filter) : '') +
-      (accepted.length ? button('sharing', '목표 공개', filter) : '') + '</div></div>' +
-      (thanks ? '<section class="mate-thanks"><h2>받은 응원</h2>' + thanks + '</section>' : '') +
-      (posts.length ? '<div class="mate-feed">' + posts.map(feedCard).join('') + '</div>' :
+      (requests || waiting ? '<section class="mate-requests"><h2>연결 요청</h2>' + requests + waiting + '</section>' : '') +
+      '<div class="mate-feed-heading"><h2>메이트 소식</h2>' + (accepted.length ? button('sharing', '목표 공개') : '') + '</div>' +
+      (data.posts.length ? '<div class="mate-feed">' + data.posts.map(feedCard).join('') + '</div>' :
         '<div class="panel"><p class="empty-note">' + (accepted.length ? '메이트가 공개한 목표가 여기에 보여요.' :
-          '메이트를 추가하면 서로 고른 목표와 사진을 보고 응원할 수 있어요.') + '</p>' +
+          '메이트를 추가하면 서로의 목표판을 보고 응원할 수 있어요.') + '</p>' +
           (accepted.length ? '' : '<p class="demo-hint">먼저 체험해 보려면 메이트 추가에서 데모 메이트 코드 <strong>DE30DE30DE30DE</strong>를 입력해 보세요.</p>') + '</div>') +
-      (auth ? '<div class="mate-account">' + button('delete-account', '계정 삭제', '', ' data-danger') + '</div>' : '') + '</section>';
+      '</section>';
+  }
+
+  // ---- Alerts: requests, cheers, completions and new connections, newest first ----
+  const seenKey = () => 'mandalart-mate-alerts-seen-' + (account ?? 'local');
+  function lastSeen() {
+    try { return localStorage.getItem(seenKey()) ?? ''; } catch { return ''; }
+  }
+
+  function alerts() {
+    if (!data) return [];
+    const list = [];
+    const month = Date.now() - 45 * 86_400_000;
+    for (const friend of data.connections) {
+      if (friend.status === 'pending' && !friend.outgoing) {
+        list.push({kind: 'request', at: friend.createdAt ?? '', code: friend.code, name: friend.name, pending: true});
+      } else if (friend.status === 'accepted' && friend.acceptedAt) {
+        list.push({kind: 'accepted', at: friend.acceptedAt, code: friend.code, name: friend.name});
+      }
+    }
+    for (const item of data.received ?? []) {
+      if (item.cheerAt) list.push({kind: 'cheer', at: item.cheerAt, code: item.code, name: item.name, title: item.title, cheer: item.cheer});
+    }
+    const since = new Map(data.connections.map(friend => [friend.code, friend.acceptedAt ?? '']));
+    for (const post of data.posts) {
+      // Only completions that happened after becoming mates, so a new connection doesn't flood the list.
+      if (post.doneAt && Date.parse(post.doneAt) > month && post.doneAt > (since.get(post.code) ?? '')) {
+        list.push({kind: 'done', at: post.doneAt, code: post.code, name: post.name, title: post.title, tint: post.tint});
+      }
+    }
+    return list.sort((a, b) => (b.pending ? 1 : 0) - (a.pending ? 1 : 0) || b.at.localeCompare(a.at)).slice(0, 60);
+  }
+
+  function unreadCount() {
+    const seen = lastSeen();
+    return alerts().filter(item => item.pending || item.at > seen).length;
+  }
+
+  function markSeen() {
+    if (!data) return;
+    try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch {}
+    setTimeout(() => app.badge?.(), 1200);
+  }
+
+  function ago(iso) {
+    const time = Date.parse(iso);
+    if (!Number.isFinite(time)) return '';
+    const minutes = Math.round((Date.now() - time) / 60_000);
+    if (minutes < 1) return '방금';
+    if (minutes < 60) return minutes + '분 전';
+    if (minutes < 1440) return Math.round(minutes / 60) + '시간 전';
+    if (minutes < 10080) return Math.round(minutes / 1440) + '일 전';
+    return date.format(new Date(time));
+  }
+
+  function alertRow(item, seen) {
+    const name = '<strong>' + app.escape(item.name) + '</strong>';
+    const goal = item.title ? '<b>‘' + app.escape(item.title) + '’</b>' : '';
+    const text = item.kind === 'request' ? name + '님이 메이트 요청을 보냈어요.' :
+      item.kind === 'accepted' ? name + '님과 메이트가 됐어요. 서로의 목표판을 볼 수 있어요.' :
+      item.kind === 'cheer' ? name + '님이 ' + goal + '에 ' + reactions[item.cheer] + ' 응원을 보냈어요.' :
+      name + '님이 ' + goal + ' 목표를 완료했어요 🎉';
+    const unread = item.pending || item.at > seen;
+    const actions = item.kind === 'request' ? '<div class="alert-actions">' + button('accept', '수락', item.code) + button('decline', '거절', item.code) + '</div>' : '';
+    const open = item.kind === 'request' ? '' : ' data-mates-action="open-board" data-mate-code="' + item.code + '"';
+    return '<div class="alert-item' + (unread ? ' unread' : '') + '"><button type="button" class="alert-main"' + open + '>' + avatar(item.name, item.tint ?? 4) +
+      '<span class="alert-copy"><span>' + text + '</span><small>' + ago(item.at) + '</small></span>' +
+      (unread ? '<i class="alert-dot" aria-label="새 알림"></i>' : '') + '</button>' + actions + '</div>';
+  }
+
+  function renderAlerts() {
+    const heading = '<div class="mate-heading"><h1>알림</h1></div>';
+    if (auth && !account) {
+      return '<section class="mates-page alerts-page">' + heading + '<div class="panel login-panel"><h2>로그인하면 알림을 받을 수 있어요</h2>' +
+        '<p>메이트 요청, 받은 응원, 메이트의 목표 완료 소식이 여기에 모여요.</p><button type="button" class="button primary" data-view="mates">메이트 탭에서 로그인</button></div></section>';
+    }
+    if (!data) {
+      return '<section class="mates-page alerts-page">' + heading + (error ? '<div class="panel"><p class="empty-note">' + app.escape(error) + '</p>' +
+        button('retry', '다시 불러오기') + '</div>' : '<p class="panel empty-note" aria-live="polite">알림을 불러오는 중이에요.</p>') + '</section>';
+    }
+    const seen = renderAlerts.seen ?? lastSeen();
+    renderAlerts.seen = seen;
+    const items = alerts();
+    return '<section class="mates-page alerts-page">' + heading + (items.length ? '<div class="alert-list">' + items.map(item => alertRow(item, seen)).join('') + '</div>' :
+      '<div class="panel"><p class="empty-note">아직 알림이 없어요. 메이트와 연결하면 요청, 응원, 완료 소식이 여기에 모여요.</p></div>') + '</section>';
   }
 
   function renderLogin(state) {
@@ -433,11 +537,16 @@
     const code = control.dataset.mateCode;
     if (action === 'filter') {
       filter = code;
+      history.replaceState(history.state, '', code ? '#mate-' + code : '#mates');
       repaint();
-      document.querySelector('.mate-filter[data-mate-code="' + code + '"]')?.focus({preventScroll: true});
+      window.scrollTo(0, 0);
       return;
     }
     if (action === 'board' && code) return app.openBoard(code);
+    if (action === 'open-board' && code) {
+      filter = code;
+      return app.openBoard(code);
+    }
     if (action === 'invite') return inviteDialog();
     if (action === 'sharing') return shareDialog(code);
     if (action === 'name') return nameDialog();
@@ -568,5 +677,10 @@
     flush();
   }
 
-  window.Mates = {configure, changed, render, open, homeMembers, refreshHome, boardFor, signedIn: () => !!(auth && account)};
+  function select(code) {
+    filter = code;
+  }
+
+  window.Mates = {configure, changed, render, renderAlerts, unreadCount, markSeen, select, open, homeMembers, refreshHome, boardFor,
+    signedIn: () => !!(auth && account)};
 })();
