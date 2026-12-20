@@ -8,8 +8,8 @@ GitHub 설치 파일은 이 비공개 저장소에 접근할 수 있는 계정�
 
 | 플랫폼 | 다운로드 및 열기 |
 |---|---|
-| **Android 기기** | [테스트 APK 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.3.0-alpha.1/mandalart-mate-debug.apk) · 다운로드한 APK를 Android 기기에서 열어 설치합니다. |
-| **iPhone 시뮬레이터** | [시뮬레이터 앱 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.3.0-alpha.1/mandalart-mate-ios-simulator.zip) · Mac에서 Xcode의 iOS Simulator를 켜고 압축을 푼 `App.app`을 시뮬레이터 창으로 드래그합니다. |
+| **Android 기기** | [테스트 APK 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.4.0-alpha.1/mandalart-mate-debug.apk) · 다운로드한 APK를 Android 기기에서 열어 설치합니다. |
+| **iPhone 시뮬레이터** | [시뮬레이터 앱 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.4.0-alpha.1/mandalart-mate-ios-simulator.zip) · Mac에서 Xcode의 iOS Simulator를 켜고 압축을 푼 `App.app`을 시뮬레이터 창으로 드래그합니다. |
 | **iPhone 및 iPad** | [Safari에서 웹앱 열기](https://mandalart-mate-goals.aridninja3.chatgpt.site/) · 실기기용 TestFlight 링크는 Apple 서명과 배포 후 추가합니다. |
 | **웹** | [만다라트 메이트 열기](https://mandalart-mate-goals.aridninja3.chatgpt.site/) · 사이트 접근 권한이 필요합니다. |
 
@@ -20,7 +20,7 @@ GitHub 설치 파일은 이 비공개 저장소에 접근할 수 있는 계정�
 | 경로 | 내용 |
 |---|---|
 | `web/` | 웹과 모바일에서 쓰는 목표판 화면 |
-| `server/` | 앱 메이트 API와 로그인 서버 (Google Cloud Run, Firestore, Cloud Storage) |
+| `server/` | 앱 메이트 API, 로그인 서버, 계정 삭제, 개인정보처리방침(`/privacy`)·지원(`/support`) 페이지 (Google Cloud Run, Firestore, Cloud Storage) |
 | `worker/` · `drizzle/` | 기존 비공개 웹의 메이트 API와 D1 마이그레이션 |
 | `native/` | 앱의 카메라, 시스템 공유, 브라우저 연결 |
 | `android/` · `ios/` | Android Studio와 Xcode 프로젝트 |
@@ -44,11 +44,14 @@ npm run build:android
 ```
 
 - `artifacts/android/mandalart-mate-debug.apk`는 설치 테스트용 APK입니다.
-- `artifacts/android/mandalart-mate-unsigned.aab`는 서명 전의 배포용 번들입니다. Play Console에는 업로드 키로 서명한 번들을 제출합니다.
+- 업로드 키 환경변수(`MANDALART_UPLOAD_STORE_FILE`, `MANDALART_UPLOAD_STORE_PASSWORD`)를 지정하면 `artifacts/android/mandalart-mate-release.aab`가 업로드 키로 서명되어 나옵니다. 없으면 서명 전 `mandalart-mate-unsigned.aab`가 나옵니다.
+- 업로드 키(`mandalart-upload.jks`, 별칭 `upload`)와 비밀번호는 저장소 밖 `_signing` 폴더와 Secret Manager `android-upload-keystore`, `android-upload-password`에 보관합니다. 업로드 인증서 SHA-256: `D8:D9:E2:20:89:9F:B0:28:E3:91:68:27:14:D7:6E:30:08:C0:F9:8A:13:E1:B0:1C:9D:45:E4:3C:1D:8E:28:FC`
 
 ## iPhone 빌드
 
-macOS와 Xcode 26 이상이 필요합니다. Xcode에서 서명 팀을 선택한 뒤 실기기 테스트, Archive, TestFlight 업로드로 진행합니다.
+macOS와 Xcode 26 이상이 필요합니다. 팀 ID `5B2MYJQS6K`가 프로젝트에 들어 있고 iPhone 전용(TARGETED_DEVICE_FAMILY=1)입니다.
+
+TestFlight 업로드는 GitHub Actions의 **iPhone TestFlight upload** 워크플로(`.github/workflows/ios-testflight.yml`)를 수동 실행합니다. 저장소 Secrets에 App Store Connect API 키 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`(.p8 파일 내용)이 필요합니다.
 
 ```sh
 npm ci

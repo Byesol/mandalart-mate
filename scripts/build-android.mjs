@@ -34,7 +34,8 @@ try {
   await mkdir(output, {recursive: true});
   await Promise.all([
     copyFile(path.join(android, 'app/build/outputs/apk/debug/app-debug.apk'), path.join(output, 'mandalart-mate-debug.apk')),
-    copyFile(path.join(android, 'app/build/outputs/bundle/release/app-release.aab'), path.join(output, 'mandalart-mate-unsigned.aab'))
+    copyFile(path.join(android, 'app/build/outputs/bundle/release/app-release.aab'),
+      path.join(output, process.env.MANDALART_UPLOAD_STORE_FILE ? 'mandalart-mate-release.aab' : 'mandalart-mate-unsigned.aab'))
   ]);
   console.log('Android packages saved to ' + output);
 } finally {

@@ -54,8 +54,8 @@ async function postForm(url, fields) {
     redirect: 'error',
     signal: AbortSignal.timeout(10000)
   });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new HttpError(502, '로그인 공급자에 연결할 수 없어요.');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new HttpError(502, '로그인 공급자에 연결할 수 없어요.');
   return data;
 }
 
@@ -118,10 +118,16 @@ export const providers = {
           !(claims.exp * 1000 > Date.now()) || !/^[A-Za-z0-9._-]{1,100}$/.test(claims.sub ?? '')) {
         throw new HttpError(401, 'Apple 계정을 확인할 수 없어요.');
       }
-      return 'apple:' + claims.sub;
+      return {uid: 'apple:' + claims.sub, appleRefreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : null};
     }
   }
 };
+
+export async function revokeApple(token) {
+  if (!providers.apple.ready() || !token) return;
+  await postForm('https://appleid.apple.com/auth/revoke', {client_id: process.env.APPLE_SERVICES_ID,
+    client_secret: appleClientSecret(), token, token_type_hint: 'refresh_token'}).catch(() => {});
+}
 
 function appleClientSecret() {
   const now = Math.floor(Date.now() / 1000);

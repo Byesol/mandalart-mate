@@ -357,3 +357,6 @@ dialog::backdrop { background: #030306bc; }
 .onboarding-page .primary { min-height: 49px; margin-top: 6px; }
 .onboarding-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-height: 610px) { .onboarding-page { margin-top: 0; } }
+
+.mate-account { display: flex; justify-content: center; padding: 28px 0 8px; }
+.button[data-danger] { color: var(--danger); }

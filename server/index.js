@@ -3,7 +3,8 @@ import {initializeApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore} from 'firebase-admin/firestore';
 import {Storage} from '@google-cloud/storage';
-import {HttpError, appCallback, lifetimes, providers, randomToken, readState, sha256, signState} from './auth.js';
+import {HttpError, appCallback, lifetimes, providers, randomToken, readState, revokeApple, sha256, signState} from './auth.js';
+import {pages} from './pages.js';
 import {createMates, photoLimit} from './mates.js';
 
 initializeApp();
@@ -11,6 +12,7 @@ const auth = getAuth();
 const db = getFirestore();
 const mates = createMates(db, new Storage().bucket(process.env.PHOTO_BUCKET));
 const authCodes = db.collection('authCodes');
+const appleTokens = db.collection('appleTokens');
 const nativeOrigins = new Set(['capacitor://localhost', 'https://localhost']);
 const security = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'};
 
@@ -80,7 +82,9 @@ async function finishLogin(request, response, url) {
     return redirect(response, appCallback + '?error=denied', clear);
   }
   try {
-    const uid = await providers[state.p].user(code, publicUrl(request) + '/auth/callback');
+    const result = await providers[state.p].user(code, publicUrl(request) + '/auth/callback');
+    const uid = typeof result === 'string' ? result : result.uid;
+    if (result.appleRefreshToken) await appleTokens.doc(uid).set({refreshToken: result.appleRefreshToken, updatedAt: Date.now()});
     const appCode = randomToken();
     await authCodes.doc(sha256(appCode)).create({uid, challenge: state.c, expiresAt: Date.now() + lifetimes.codeLifetime});
     redirect(response, appCallback + '?code=' + appCode, clear);
@@ -130,6 +134,14 @@ async function matesApi(request, response, url, cors) {
       return send(response, 200, bytes, {...cors, 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store'});
     }
   }
+  if (request.method === 'DELETE' && route === 'account') {
+    const token = await appleTokens.doc(user).get();
+    if (token.exists) await revokeApple(token.get('refreshToken'));
+    await mates.deleteAccount(user);
+    await appleTokens.doc(user).delete().catch(() => {});
+    await auth.deleteUser(user).catch(error => { if (error.code !== 'auth/user-not-found') throw error; });
+    return send(response, 200, {ok: true}, cors);
+  }
   if (request.method !== 'PUT') throw new HttpError(404, '요청한 기능을 찾을 수 없어요.');
   const data = await readJson(request, route === 'photo' ? photoLimit + 200 : 40_000);
   await mates.update(user, route, data);
@@ -143,13 +155,16 @@ const server = http.createServer(async (request, response) => {
   const cors = origin ? {'Access-Control-Allow-Origin': origin, Vary: 'Origin'} : {};
   try {
     if (url.pathname === '/health') return send(response, 200, {ok: true});
+    if (request.method === 'GET' && Object.hasOwn(pages, url.pathname)) {
+      return send(response, 200, pages[url.pathname], {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300'});
+    }
     if (request.method === 'GET' && url.pathname === '/auth/start') return await startLogin(request, response, url);
     if (request.method === 'GET' && url.pathname === '/auth/callback') return await finishLogin(request, response, url);
     if (!appRoute) return send(response, 404, {error: 'Not found'});
     if (origin && !nativeOrigins.has(origin)) return send(response, 403, {error: '지원하는 앱에서 열어 주세요.'});
     if (request.method === 'OPTIONS') {
       if (!origin) return send(response, 403, {error: '지원하는 앱에서 열어 주세요.'});
-      return send(response, 204, '', {...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+      return send(response, 204, '', {...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600'});
     }
     if (url.pathname === '/auth/token') {

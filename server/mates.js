@@ -247,5 +247,22 @@ export function createMates(db, bucket) {
     throw new HttpError(404, '요청한 기능을 찾을 수 없어요.');
   }
 
-  return {state, board, photo, update};
+  async function deleteAccount(user) {
+    const profile = await profiles.doc(user).get();
+    const [owned, incoming, linked] = await Promise.all([
+      posts.where('owner', '==', user).get(),
+      posts.where('receiver', '==', user).get(),
+      links.where('members', 'array-contains', user).get()
+    ]);
+    const refs = [...owned.docs, ...incoming.docs, ...linked.docs].map(doc => doc.ref);
+    if (profile.exists) refs.push(codes.doc(profile.get('code')), profile.ref);
+    for (let index = 0; index < refs.length; index += 400) {
+      const batch = db.batch();
+      for (const ref of refs.slice(index, index + 400)) batch.delete(ref);
+      await batch.commit();
+    }
+    await bucket.deleteFiles({prefix: 'goal-photos/' + encodeURIComponent(user) + '/'});
+  }
+
+  return {state, board, photo, update, deleteAccount};
 }
