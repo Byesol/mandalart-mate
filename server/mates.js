@@ -233,6 +233,17 @@ export function createMates(db, bucket) {
       });
       return;
     }
+    if (route === 'report') {
+      const peer = await findMate(user, data.code);
+      const reasons = new Set(['abuse', 'sexual', 'violence', 'spam', 'other']);
+      if (typeof data.id !== 'string' || !goalPattern.test(data.id) || !reasons.has(data.reason)) throw new HttpError(400, '신고 내용을 확인해 주세요.');
+      const post = await posts.doc(postId(peer.id, user, data.id)).get();
+      await db.collection('reports').add({reporter: user, owner: peer.id, goalId: data.id, reason: data.reason,
+        title: post.exists ? post.get('title') : null, hasPhoto: post.exists ? post.get('hasPhoto') === true : false,
+        createdAt: new Date().toISOString(), status: 'open'});
+      console.error('MATE_REPORT', JSON.stringify({owner: peer.id, goalId: data.id, reason: data.reason}));
+      return;
+    }
     if (route === 'cheer') {
       const peer = await findMate(user, data.code);
       if (typeof data.id !== 'string' || !goalPattern.test(data.id) || (data.cheer !== null && !cheerOptions.has(data.cheer))) {

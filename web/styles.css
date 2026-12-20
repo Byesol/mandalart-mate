@@ -360,3 +360,4 @@ dialog::backdrop { background: #030306bc; }
 
 .mate-account { display: flex; justify-content: center; padding: 28px 0 8px; }
 .button[data-danger] { color: var(--danger); }
+.mate-report { margin-left: auto; border: 0; background: none; color: var(--muted); font: inherit; font-size: .78rem; padding: 6px 4px; cursor: pointer; }

@@ -162,7 +162,9 @@
       '<div><strong>' + app.escape(post.name) + '</strong><p>' + date.format(new Date(post.doneAt || post.updatedAt)) + '</p></div>' +
       '<span class="mate-status" style="--friend-color:' + color + '">' + (post.doneAt ? app.icon('check') + '완료' : '진행 중') +
       '</span></div><h2>' + app.escape(post.title) + '</h2><p class="mate-post-area">' + app.escape(post.area) + '</p>' +
-      picture + '<div class="mate-reactions" role="group" aria-label="응원 보내기">' + reactionButtons + '</div></article>';
+      picture + '<div class="mate-reactions" role="group" aria-label="응원 보내기">' + reactionButtons +
+      (auth ? '<button type="button" class="mate-report" data-mates-action="report" data-mate-code="' + post.code +
+        '" data-goal-id="' + post.id + '">신고</button>' : '') + '</div></article>';
   }
 
   function render() {
@@ -470,6 +472,25 @@
         else app.toast(reason.message);
         control.disabled = false;
       }
+      return;
+    }
+    if (auth && action === 'report') {
+      const goal = control.dataset.goalId;
+      app.dialog('콘텐츠 신고', '부적절한 목표나 사진을 알려 주세요. 운영자가 24시간 안에 확인하고 필요하면 삭제하거나 이용을 제한해요. 이 메이트를 더 보고 싶지 않으면 메이트 목표 공개 화면에서 연결을 해제할 수 있어요.',
+        '<form id="mate-report-form"><label class="field">신고 이유<select name="reason">' +
+        '<option value="abuse">욕설·괴롭힘</option><option value="sexual">음란·선정적 내용</option><option value="violence">폭력·위험한 내용</option>' +
+        '<option value="spam">스팸·광고</option><option value="other">기타</option></select></label>' +
+        '<p class="form-error" id="mate-dialog-error" role="alert"></p><div class="dialog-actions">' +
+        '<button type="button" class="button" data-action="close">취소</button><button type="submit" class="button primary">신고하기</button></div></form>');
+      const form = document.getElementById('mate-report-form');
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        submit(form, async () => {
+          await request('report', {code, id: goal, reason: form.elements.reason.value});
+          app.close();
+          app.toast('신고를 접수했어요. 확인 후 조치할게요.');
+        });
+      });
       return;
     }
     if (action === 'unlink') {
