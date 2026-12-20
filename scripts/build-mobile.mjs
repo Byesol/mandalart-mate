@@ -15,16 +15,18 @@ function origin(value, name) {
   }
   return url.origin;
 }
-const authUrl = process.env.MANDALART_SUPABASE_URL?.trim();
-const key = process.env.MANDALART_SUPABASE_PUBLISHABLE_KEY?.trim();
 const apiUrl = process.env.MANDALART_MATES_API_URL?.trim();
-const hasConfiguration = authUrl || key || apiUrl;
+const firebaseFile = process.env.MANDALART_FIREBASE_CONFIG?.trim();
 let configuration = null;
-if (hasConfiguration) {
-  if (!authUrl || !key || !apiUrl || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
-    throw new Error('Set both HTTPS origins and a Supabase publishable key to build an app with login');
+if (apiUrl || firebaseFile) {
+  if (!apiUrl || !firebaseFile) throw new Error('Set MANDALART_MATES_API_URL and MANDALART_FIREBASE_CONFIG together to build an app with login');
+  const raw = JSON.parse(await readFile(firebaseFile, 'utf8'));
+  const firebase = {apiKey: raw.apiKey, authDomain: raw.authDomain, projectId: raw.projectId, appId: raw.appId};
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(firebase.apiKey ?? '') || !/^[a-z0-9-]+$/.test(firebase.projectId ?? '') ||
+      typeof firebase.appId !== 'string' || typeof firebase.authDomain !== 'string') {
+    throw new Error('MANDALART_FIREBASE_CONFIG must point to a Firebase web app config JSON');
   }
-  configuration = {authUrl: origin(authUrl, 'MANDALART_SUPABASE_URL'), key, apiUrl: origin(apiUrl, 'MANDALART_MATES_API_URL')};
+  configuration = {apiUrl: origin(apiUrl, 'MANDALART_MATES_API_URL'), firebase};
 }
 
 const files = await readdir(web, {withFileTypes: true});

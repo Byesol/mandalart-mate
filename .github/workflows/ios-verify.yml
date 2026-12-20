@@ -10,9 +10,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     env:
-      MANDALART_SUPABASE_URL: ${{ vars.MANDALART_SUPABASE_URL }}
-      MANDALART_SUPABASE_PUBLISHABLE_KEY: ${{ vars.MANDALART_SUPABASE_PUBLISHABLE_KEY }}
-      MANDALART_MATES_API_URL: ${{ vars.MANDALART_MATES_API_URL }}
+      MANDALART_MATES_API_URL: https://mates-api-194408282768.asia-northeast3.run.app
+      MANDALART_FIREBASE_CONFIG: config/firebase.mobile.json
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

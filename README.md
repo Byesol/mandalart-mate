@@ -8,8 +8,8 @@ GitHub 설치 파일은 이 비공개 저장소에 접근할 수 있는 계정�
 
 | 플랫폼 | 다운로드 및 열기 |
 |---|---|
-| **Android 기기** | [테스트 APK 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.2.0-alpha.1/mandalart-mate-debug.apk) · 다운로드한 APK를 Android 기기에서 열어 설치합니다. |
-| **iPhone 시뮬레이터** | [시뮬레이터 앱 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.2.0-alpha.1/mandalart-mate-ios-simulator.zip) · Mac에서 Xcode의 iOS Simulator를 켜고 압축을 푼 `App.app`을 시뮬레이터 창으로 드래그합니다. |
+| **Android 기기** | [테스트 APK 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.3.0-alpha.1/mandalart-mate-debug.apk) · 다운로드한 APK를 Android 기기에서 열어 설치합니다. |
+| **iPhone 시뮬레이터** | [시뮬레이터 앱 다운로드](https://github.com/Byesol/mandalart-mate/releases/download/v0.3.0-alpha.1/mandalart-mate-ios-simulator.zip) · Mac에서 Xcode의 iOS Simulator를 켜고 압축을 푼 `App.app`을 시뮬레이터 창으로 드래그합니다. |
 | **iPhone 및 iPad** | [Safari에서 웹앱 열기](https://mandalart-mate-goals.aridninja3.chatgpt.site/) · 실기기용 TestFlight 링크는 Apple 서명과 배포 후 추가합니다. |
 | **웹** | [만다라트 메이트 열기](https://mandalart-mate-goals.aridninja3.chatgpt.site/) · 사이트 접근 권한이 필요합니다. |
 
@@ -20,7 +20,8 @@ GitHub 설치 파일은 이 비공개 저장소에 접근할 수 있는 계정�
 | 경로 | 내용 |
 |---|---|
 | `web/` | 웹과 모바일에서 쓰는 목표판 화면 |
-| `worker/` · `drizzle/` | 웹 메이트 API와 D1 마이그레이션 |
+| `server/` | 앱 메이트 API와 로그인 서버 (Google Cloud Run, Firestore, Cloud Storage) |
+| `worker/` · `drizzle/` | 기존 비공개 웹의 메이트 API와 D1 마이그레이션 |
 | `native/` | 앱의 카메라, 시스템 공유, 브라우저 연결 |
 | `android/` · `ios/` | Android Studio와 Xcode 프로젝트 |
 
@@ -67,24 +68,34 @@ Android 앱 ID와 iOS 번들 ID는 `io.github.byesol.mandalartmate`입니다.
 
 새 목표판은 빈 상태로 시작합니다. 처음 사용하면 중심 목표와 첫 영역을 만드는 두 단계가 열리며, 개인 목표판은 로그인 없이도 이용할 수 있습니다.
 
-앱의 메이트 로그인은 Supabase Auth와 시스템 브라우저의 PKCE 흐름을 사용합니다. 기존 비공개 웹앱은 기존 사이트 로그인과 메이트 데이터를 사용합니다.
+앱의 메이트 로그인과 메이트 데이터는 Google Cloud 프로젝트 `mandalart-mate-515804`(서울 리전)에서 운영합니다. 기존 비공개 웹앱은 기존 사이트 로그인과 메이트 데이터를 그대로 사용하며, 앱 계정과 자동으로 합쳐지지 않습니다.
 
-1. Supabase Auth에 [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [카카오](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao), [Apple](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple) 공급자를 설정합니다. 각 공급자에는 대시보드에 표시된 Supabase OAuth 콜백 URL을 등록합니다.
-2. Supabase Auth의 Redirect URLs에 `io.github.byesol.mandalartmate://auth/callback`을 등록합니다.
-3. 별도 Cloudflare Worker의 D1과 R2를 준비합니다. `wrangler.mobile.example.toml`을 `wrangler.mobile.toml`로 복사한 뒤 Supabase HTTPS 주소, 공개 키, D1 ID와 R2 이름을 넣습니다.
+1. 앱이 시스템 브라우저로 `server/`의 `/auth/start`를 엽니다. 서버가 Google·카카오에서 계정을 확인하고 `io.github.byesol.mandalartmate://auth/callback`으로 일회용 코드를 돌려줍니다.
+2. 앱이 PKCE 검증값과 함께 `/auth/token`에서 Firebase 커스텀 토큰을 받아 Firebase Authentication에 로그인합니다.
+3. 메이트 API는 Firebase ID 토큰을 검증하고 Firestore와 Cloud Storage에 메이트 프로필, 연결, 공개 목표, 공유 사진을 저장합니다.
+
+| 구성 | 값 |
+|---|---|
+| 메이트 API | `https://mates-api-194408282768.asia-northeast3.run.app` (Cloud Run `mates-api`) |
+| Google OAuth 리디렉션 URI | `https://mates-api-194408282768.asia-northeast3.run.app/auth/callback` |
+| 카카오 Redirect URI | 위와 같은 주소. REST API 키는 `KAKAO_CLIENT_ID` 환경변수, Client Secret은 Secret Manager `kakao-client-secret` |
+| 비밀 값 | Secret Manager `auth-state-key`, `google-client-secret`, `kakao-client-secret` |
+| Firebase 웹 설정 | `config/firebase.mobile.json` (공개 설정값) |
+
+서버 배포:
 
 ```sh
-npm run build:mobile-api
-npx wrangler d1 migrations apply DB --remote --config wrangler.mobile.toml
-npx wrangler deploy --config wrangler.mobile.toml
+cd server
+gcloud run deploy mates-api --source . --project=mandalart-mate-515804 --region=asia-northeast3 \
+  --service-account=mates-api@mandalart-mate-515804.iam.gserviceaccount.com --allow-unauthenticated \
+  --set-secrets=AUTH_STATE_KEY=auth-state-key:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest
 ```
 
-4. 앱을 빌드할 때 아래 환경변수를 지정합니다. iPhone GitHub Actions에서는 같은 이름의 Repository Variables를 사용합니다.
+로그인이 켜진 앱 빌드는 아래 환경변수 두 개를 함께 지정합니다. 둘 다 없으면 로그인 없는 프리뷰로 빌드합니다. iPhone GitHub Actions에는 같은 값이 워크플로에 들어 있습니다.
 
 | 이름 | 값 |
 |---|---|
-| `MANDALART_SUPABASE_URL` | Supabase HTTPS origin |
-| `MANDALART_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_` 공개 키 |
-| `MANDALART_MATES_API_URL` | 배포한 모바일 API의 HTTPS origin |
+| `MANDALART_MATES_API_URL` | `https://mates-api-194408282768.asia-northeast3.run.app` |
+| `MANDALART_FIREBASE_CONFIG` | `config/firebase.mobile.json` |
 
-공급자의 클라이언트 시크릿과 Apple 개인 키는 대시보드 서버 설정에 보관합니다. 기기에서 공급자별 로그인, 앱 복귀, 로그아웃과 메이트 공개 범위를 확인한 뒤 스토어 검증을 진행합니다.
+Apple 로그인은 Apple Developer 팀이 준비되면 서버에 같은 방식으로 추가합니다. Google 로그인 동의 화면은 현재 '테스트 중'이라 Google Cloud 콘솔의 테스트 사용자만 로그인할 수 있습니다.

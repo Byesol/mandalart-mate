@@ -10,3 +10,5 @@
 *.keystore
 *.p12
 *.mobileprovision
+/server/node_modules/
+/firebase.mobile.json
