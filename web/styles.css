@@ -485,3 +485,50 @@ dialog { transform: translateY(calc(-1 * var(--keyboard, 0px))); transition: tra
 .mate-thanks-row { display: flex; align-items: center; gap: 8px; }
 .mate-thanks-row span { flex: 1; min-width: 0; }
 .mate-thanks-row small { color: var(--muted); font-size: .74rem; flex: none; }
+
+/* Mates tab: board cards, compact feed, single like */
+.mate-heading h1 { font-size: clamp(1.5rem, 6.4vw, 2rem); }
+.mate-sub { margin-top: 3px; color: var(--muted); font-size: .84rem; }
+.mate-heading .button .icon { width: 15px; height: 15px; }
+.mate-requests { display: grid; gap: 0; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 13px; padding: 2px 12px; background: var(--surface, #121212); }
+.mate-requests .mate-request:last-child { border-bottom: 0; }
+.mate-request strong small { display: block; margin-top: 1px; color: var(--muted); font-size: .76rem; font-weight: 650; }
+.mate-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.mate-card { display: grid; gap: 9px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, #121212); color: var(--ink); text-align: left; }
+.mate-card:active { transform: scale(.98); }
+.mini-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; aspect-ratio: 1; padding: 5px; border-radius: 9px; background: #0b0b0b; }
+.mini-board span { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; }
+.mini-board i { border-radius: 2px; background: #242424; }
+.mini-board i[style] { background: var(--c); }
+.mini-board i.d { box-shadow: inset 0 0 0 30px #00000038; }
+.mate-card-copy { display: grid; gap: 2px; min-width: 0; }
+.mate-card-copy strong { font-size: .96rem; font-weight: 820; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mate-card-copy small { color: var(--muted); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mate-card-copy em { color: #e1fb78; font-size: .76rem; font-style: normal; font-weight: 760; }
+.mate-empty { margin-bottom: 18px; }
+.text-link.inline { display: inline; min-height: 0; padding: 0; color: var(--ink); text-decoration: underline; }
+.feed-list { display: grid; list-style: none; margin: 0 0 18px; padding: 0; border: 1px solid var(--line); border-radius: 13px; background: var(--surface, #121212); overflow: hidden; }
+.feed-row { display: flex; align-items: center; min-height: 58px; }
+.feed-row + .feed-row { border-top: 1px solid #ffffff0d; }
+.feed-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 58px; padding: 7px 4px 7px 12px; border: 0; background: none; color: var(--ink); text-align: left; }
+.feed-main .mate-avatar { width: 32px; height: 32px; font-size: .86rem; flex: none; }
+.feed-copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.feed-copy strong { font-size: .93rem; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-copy small { color: var(--muted); font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-row.done .feed-copy small::first-letter { color: inherit; }
+.feed-thumb { width: 40px; height: 40px; flex: none; border-radius: 8px; object-fit: cover; background: #222; }
+.like { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border: 0; background: none; color: #8a8a8a; }
+.like .icon { width: 21px; height: 21px; transition: transform .15s; }
+.like[aria-pressed="true"] { color: #ff5a6e; }
+.like[aria-pressed="true"] .icon { fill: currentColor; }
+.like:active .icon { transform: scale(1.25); }
+.like-wide { display: inline-flex; gap: 7px; width: auto; height: auto; min-height: 46px; padding: 0 18px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-weight: 760; }
+.goal-sheet-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.like-dot { display: grid; place-items: center; color: #ff5a6e; flex: none; }
+.like-dot .icon { width: 15px; height: 15px; fill: currentColor; }
+.mate-me { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 4px 2px; color: var(--muted); font-size: .8rem; }
+.mate-me strong { color: var(--ink); }
+.mate-board-wrap { margin-bottom: 4px; }
+.mate-thanks { margin-bottom: 18px; }
+.mate-thanks-row .like-dot { flex: none; }
+.mate-thanks-row span:not(.like-dot) { color: var(--ink); }

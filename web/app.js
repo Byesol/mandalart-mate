@@ -1103,6 +1103,7 @@
     const area = /^#area-([1-8])$/.exec(fragment);
     const mate = /^#mate-([A-F0-9]{14})$/.exec(fragment);
     if (mate) window.Mates.select(mate[1]);
+    else if (fragment === '#mates') window.Mates.select('');
     view = fragment === '#completed' ? 'completed' : fragment === '#mates' || mate ? 'mates' :
       fragment === '#areas' || area ? 'areas' : 'board';
     activeGroup = area ? Number(area[1]) - 1 : null;
@@ -1321,7 +1322,7 @@
       return;
     }
     if (control.dataset.mateGoal) {
-      openMateGoal(control.dataset.mateGoal);
+      window.Mates.openGoal(control.closest('[data-board-owner]')?.dataset.boardOwner, control.dataset.mateGoal);
       return;
     }
     if (control.dataset.openArea !== undefined) {
@@ -1469,7 +1470,7 @@
     loading = false;
     window.Mates.configure({
       board: () => boards[0], label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
-      refreshHome: () => {}, openExternal, badge: updateNav, fillMateBoard,
+      refreshHome: () => {}, openExternal, badge: updateNav, fillMateBoard, grid: source => renderGrid(source, true),
       openBoard: code => goTo('#mate-' + code),
       accountChanged: () => {
         if (dialog.open && !savePending) closeDialog();
