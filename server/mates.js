@@ -2,17 +2,18 @@ import crypto from 'node:crypto';
 import {HttpError} from './auth.js';
 
 export const photoLimit = 900_000;
-const goalPattern = /^(core|[0-7]:(main|[0-7]))$/;
+const goalPattern = /^(?:[a-z0-9]{8}\/)?(?:core|[0-7]:(?:main|[0-7]))$/;
 const codePattern = /^[A-F0-9]{14}$/;
 const cheerOptions = new Set(['heart', 'clap', 'fire']);
 const sortedPair = (a, b) => (a < b ? [a, b] : [b, a]);
 const linkId = (a, b) => sortedPair(a, b).join('|');
-const postId = (owner, receiver, goal) => owner + '|' + receiver + '|' + goal;
-const photoKey = (user, goal) => 'goal-photos/' + encodeURIComponent(user) + '/' + goal + '.jpg';
+// Firestore document ids cannot contain '/', so the board key separator is stored as '_'.
+const postId = (owner, receiver, goal) => owner + '|' + receiver + '|' + goal.replace('/', '_');
+const photoKey = (user, goal) => 'goal-photos/' + encodeURIComponent(user) + '/' + goal.replace('/', '_') + '.jpg';
 
 // A built-in sample mate. Anyone (including App Review) can add code DE30DE30DE30DE to try the mate feed.
 export const demoMate = {uid: 'demo:mate', code: 'DE30DE30DE30DE', name: '데모 메이트'};
-const DEMO_VERSION = 2;
+const DEMO_VERSION = 3;
 const demoAreas = [
   ['건강', [['주 3회 30분 러닝', '2026-12-15'], ['밤 12시 전에 자기', null], ['물 하루 2L', '2026-12-08'], ['매일 스트레칭 10분', null], ['건강검진 받기', '2026-11-20']]],
   ['성장', [['한 달에 책 두 권', '2026-12-10'], ['영어 회화 매일 10분', null], ['자격증 하나 따기', null], ['블로그 월 2회 쓰기', '2026-12-01']]],
@@ -24,12 +25,39 @@ const demoAreas = [
   ['생활', [['아침 7시 기상', null], ['주 1회 방 정리', '2026-12-07'], ['장보기 목록 쓰기', null]]]
 ];
 const demoBlocks = [0, 1, 2, 3, 5, 6, 7, 8];
-const demoGoals = [['core', '건강하고 단단한 한 해', '중심 목표', 4, null]];
-demoAreas.forEach(([area, actions], index) => {
-  demoGoals.push([index + ':main', area, '영역 목표', demoBlocks[index], null]);
-  actions.forEach(([title, done], position) =>
-    demoGoals.push([index + ':' + position, title, area, demoBlocks[index], done ? done + 'T09:00:00.000Z' : null]));
-});
+const demoBoards = [
+  ['', '건강하고 단단한 한 해', demoAreas],
+  ['demo0002', '첫 마라톤 완주', [
+    ['기초 체력', [['주 3회 5km', '2026-12-11'], ['플랭크 3분', null], ['계단 오르기', '2026-12-03']]],
+    ['훈련', [['인터벌 주 1회', '2026-12-09'], ['LSD 15km', null], ['페이스 6분대', null]]],
+    ['장비', [['러닝화 새로 사기', '2026-11-28'], ['러닝 워치', null]]],
+    ['식단', [['단백질 챙기기', null], ['야식 줄이기', '2026-12-15']]],
+    ['회복', [['폼롤러 매일', null], ['7시간 자기', '2026-12-12']]],
+    ['대회', [['10km 대회 참가', '2026-11-30'], ['하프 신청', null], ['풀코스 신청', null]]],
+    ['기록', [['러닝 일지 쓰기', '2026-12-16']]],
+    ['동료', [['러닝 크루 가입', '2026-12-02']]]
+  ]],
+  ['demo0003', '책 50권 읽기', [
+    ['소설', [['하루키 장편 3권', '2026-12-04'], ['고전 소설 5권', null]]],
+    ['인문', [['사피엔스', '2026-11-25'], ['총균쇠', null]]],
+    ['경제', [['돈의 속성', '2026-12-08'], ['투자 기초서 2권', null]]],
+    ['자기계발', [['아주 작은 습관의 힘', '2026-12-13']]],
+    ['습관', [['매일 30쪽', null], ['출퇴근 독서', '2026-12-10']]],
+    ['기록', [['독서 노트 쓰기', null], ['한 줄 서평', '2026-12-14']]],
+    ['모임', [['독서 모임 참가', null]]],
+    ['환경', [['전자책 리더기', '2026-11-20']]]
+  ]]
+];
+const demoGoals = [];
+for (const [key, core, areas] of demoBoards) {
+  const prefix = key ? key + '/' : '';
+  demoGoals.push([prefix + 'core', core, '중심 목표', 4, null, core]);
+  areas.forEach(([area, actions], index) => {
+    demoGoals.push([prefix + index + ':main', area, '영역 목표', demoBlocks[index], null, core]);
+    actions.forEach(([title, done], position) =>
+      demoGoals.push([prefix + index + ':' + position, title, area, demoBlocks[index], done ? done + 'T09:00:00.000Z' : null, core]));
+  });
+}
 
 export function createMates(db, bucket) {
   const profiles = db.collection('profiles');
@@ -57,9 +85,9 @@ export function createMates(db, bucket) {
     batch.set(ref, {low, high, members: [low, high], requester: user, status: 'accepted', demoVersion: DEMO_VERSION,
       createdAt: old.exists ? old.get('createdAt') ?? now : now, acceptedAt: old.exists ? old.get('acceptedAt') ?? now : now});
     for (const doc of existing.docs) if (!keep.has(doc.get('goalId'))) batch.delete(doc.ref);
-    for (const [goalId, title, area, tint, doneAt] of demoGoals) {
+    for (const [goalId, title, area, tint, doneAt, boardTitle] of demoGoals) {
       // merge keeps any cheer the user already sent
-      batch.set(posts.doc(postId(demoMate.uid, user, goalId)), {owner: demoMate.uid, receiver: user, goalId, title, area, tint,
+      batch.set(posts.doc(postId(demoMate.uid, user, goalId)), {owner: demoMate.uid, receiver: user, goalId, title, area, tint, board: boardTitle,
         doneAt, allowPhoto: false, hasPhoto: false, updatedAt: doneAt ?? now}, {merge: true});
     }
     await batch.commit();
@@ -143,8 +171,8 @@ export function createMates(db, bucket) {
       .map(post => ({code: people.get(post.receiver).code, id: post.id, allowPhoto: post.allowPhoto ? 1 : 0}));
     const feed = incoming.filter(post => people.has(post.owner) && !post.hidden)
       .sort((a, b) => (b.doneAt ?? b.updatedAt).localeCompare(a.doneAt ?? a.updatedAt) || a.id.localeCompare(b.id))
-      .slice(0, 160)
-      .map(post => ({...people.get(post.owner), id: post.id, title: post.title, area: post.area, tint: post.tint,
+      .slice(0, 600)
+      .map(post => ({...people.get(post.owner), id: post.id, title: post.title, area: post.area, board: post.board ?? null, tint: post.tint,
         doneAt: post.doneAt ?? null, updatedAt: post.updatedAt, hasPhoto: post.allowPhoto && post.hasPhoto ? 1 : 0,
         cheer: post.cheer ?? null}));
     const received = own.filter(post => post.cheer && people.has(post.receiver))
@@ -157,6 +185,7 @@ export function createMates(db, bucket) {
     if (!value || typeof value.id !== 'string' || !goalPattern.test(value.id) ||
         typeof value.title !== 'string' || !value.title.trim() || value.title.length > 48 ||
         typeof value.area !== 'string' || value.area.length > 48 ||
+        (value.board !== undefined && (typeof value.board !== 'string' || value.board.length > 48)) ||
         !Number.isInteger(value.tint) || value.tint < 0 || value.tint > 8 ||
         (value.doneAt !== null && (typeof value.doneAt !== 'string' || value.doneAt.length > 32 ||
           !Number.isFinite(Date.parse(value.doneAt))))) {
@@ -180,7 +209,7 @@ export function createMates(db, bucket) {
     const peer = await findMate(user, code);
     const docs = await posts.where('owner', '==', peer.id).where('receiver', '==', user).get();
     return {name: peer.name, posts: docs.docs.map(postData).sort((a, b) => a.id.localeCompare(b.id))
-      .map(post => ({id: post.id, title: post.title, area: post.area, tint: post.tint, doneAt: post.doneAt ?? null,
+      .map(post => ({id: post.id, title: post.title, area: post.area, board: post.board ?? null, tint: post.tint, doneAt: post.doneAt ?? null,
         updatedAt: post.updatedAt, hasPhoto: post.allowPhoto && post.hasPhoto ? 1 : 0}))};
   }
 
@@ -200,7 +229,7 @@ export function createMates(db, bucket) {
 
   async function sharing(user, data) {
     const peer = await findMate(user, data.code);
-    if (!Array.isArray(data.goals) || data.goals.length > 73) throw new HttpError(400, '선택한 목표를 확인해 주세요.');
+    if (!Array.isArray(data.goals) || data.goals.length > 730) throw new HttpError(400, '선택한 목표를 확인해 주세요.');
     const goals = data.goals.map(validateGoal);
     const ids = new Set(goals.map(goal => goal.id));
     if (ids.size !== goals.length) throw new HttpError(400, '목표가 중복되었어요.');
@@ -215,7 +244,7 @@ export function createMates(db, bucket) {
         else tx.delete(doc.ref);
       }
       for (const goal of goals) {
-        const fields = {owner: user, receiver: peer.id, goalId: goal.id, title: goal.title, area: goal.area,
+        const fields = {owner: user, receiver: peer.id, goalId: goal.id, title: goal.title, area: goal.area, board: goal.board ?? null,
           tint: goal.tint, doneAt: goal.doneAt, allowPhoto: goal.allowPhoto === true, hasPhoto: goal.hasPhoto === true,
           updatedAt: now};
         const ref = posts.doc(postId(user, peer.id, goal.id));
@@ -233,7 +262,7 @@ export function createMates(db, bucket) {
     const now = new Date().toISOString();
     for (const doc of docs.docs) {
       if (!data.goal) batch.delete(doc.ref);
-      else batch.update(doc.ref, {title: data.goal.title, area: data.goal.area, tint: data.goal.tint,
+      else batch.update(doc.ref, {title: data.goal.title, area: data.goal.area, board: data.goal.board ?? null, tint: data.goal.tint,
         doneAt: data.goal.doneAt, hasPhoto: data.goal.hasPhoto === true, updatedAt: now});
     }
     await batch.commit();

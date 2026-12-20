@@ -50,6 +50,7 @@
   let prepared = null;
   let previewUrl = null;
   let savePending = false;
+  const completedShort = new Intl.DateTimeFormat('ko-KR', {month: 'long', day: 'numeric'});
   const localKey = 'mandalart-mate-board-v1';
   const appVersion = '1.0.0';
   const siteUrl = 'https://mates-api-194408282768.asia-northeast3.run.app';
@@ -110,11 +111,11 @@
 
   async function commit(nextBoards, nextActive) {
     await persistBoards({version: 2, active: nextActive, boards: nextBoards});
-    const previousPrimary = boards[0];
+    const previousBoards = boards;
     boards = nextBoards;
     activeBoard = nextActive;
     board = boards[activeBoard];
-    if (previousPrimary !== boards[0]) window.Mates.changed(previousPrimary, boards[0]);
+    window.Mates.changed(previousBoards, boards);
     cloud.changed();
   }
 
@@ -228,10 +229,11 @@
         }
         goal.photo = photo ?? null;
       }
-      for (const item of collection.boards) {
+      collection.boards.forEach((item, index) => {
         model.migrateSavedBoard(item);
         item.onboardingComplete = true;
-      }
+        if (typeof item.key !== 'string') item.key = index === 0 ? '' : newBoardKey();
+      });
       return collection;
     }
 
@@ -381,6 +383,9 @@
     return {start, changed, sync, describe};
   })();
 
+  // Stable key per board, used to tell mates which board a shared goal belongs to. The original board keeps ''.
+  const newBoardKey = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => 'abcdefghijklmnopqrstuvwxyz0123456789'[byte % 36]).join('');
+
   function boardName(target, index) {
     return model.goalTitle(target.core) || '목표판 ' + (index + 1);
   }
@@ -456,7 +461,8 @@
     const title = escape(model.goalTitle(goal));
     return '<li class="check-row' + (done ? ' done' : '') + '"><button type="button" class="check" data-complete="' + id + '" aria-pressed="' + done +
       '" aria-label="' + title + (done ? ' 완료 취소' : ' 완료') + '"><i>' + icon('check') + '</i></button>' +
-      '<button type="button" class="check-text" data-edit="' + id + '">' + title + '</button>' +
+      '<button type="button" class="check-text" data-cell="' + id + '"><span>' + title + '</span>' +
+      (done ? '<small>' + completedShort.format(new Date(goal.doneAt)) + ' 완료</small>' : '') + '</button>' +
       (goal.photo ? '<button type="button" class="check-photo" data-edit="' + id + '" aria-label="' + title + ' 사진"><img src="' + escape(goal.photo) + '" alt="" loading="lazy"></button>' : '') + '</li>';
   }
 
@@ -476,16 +482,16 @@
       const add = slot ? '<li><button type="button" class="add-row" data-edit="' + slot + '">' + icon('plus') +
         (slot.endsWith(':main') ? '영역 이름 정하기' : '실행 목표 추가') + '</button></li>' : '';
       sections.push('<section class="area-section" id="area-section-' + index + '"' + areaStyle(index) + '>' +
-        '<button type="button" class="area-title" data-edit="' + index + ':main"><i class="area-dot"></i><strong>' + escape(groupLabel(index)) +
+        '<button type="button" class="area-title" data-edit="' + index + ':main" data-hold="' + index + ':main"><i class="area-dot"></i><strong>' + escape(groupLabel(index)) +
         '</strong><small>' + (actions.length ? done + ' / ' + actions.length : '') + '</small></button>' +
         '<ul class="checklist">' + actions.map(([goal, id]) => checkRow(goal, id)).join('') + add + '</ul></section>');
     });
     const percent = stats.total ? Math.round(stats.done / stats.total * 100) : 0;
-    return boardPills() + '<section class="areas-page" aria-labelledby="areas-title">' +
+    return '<nav class="board-rail" aria-label="내 목표판">' + homeRail() + '</nav><section class="areas-page" aria-labelledby="areas-title">' +
       '<div class="list-head"><div><p class="list-eyebrow">목표 영역</p><h1 id="areas-title">' + escape(boardName(board, activeBoard)) + '</h1></div>' +
       '<button type="button" class="text-link" data-view="completed">완료 기록' + (stats.completed.length ? ' ' + stats.completed.length : '') + icon('chevron') + '</button></div>' +
       '<div class="list-progress"><progress max="100" value="' + percent + '" aria-label="실행 목표 진행률"></progress><small>' +
-      (stats.total ? '실행 목표 ' + stats.total + '개 중 ' + stats.done + '개 완료' : '영역을 정하고 실행 목표를 추가해 보세요') + '</small></div>' +
+      (stats.total ? '실행 목표 ' + stats.total + '개 중 ' + stats.done + '개 완료 · 누르면 완료, 길게 누르면 수정' : '영역을 정하고 실행 목표를 추가해 보세요') + '</small></div>' +
       (model.filled(board.core) ? '' : '<button type="button" class="add-row core-row" data-edit="core">' + icon('target') + '중심 목표 정하기</button>') +
       sections.join('') +
       (empty.length ? '<section class="empty-areas"><h2>비어 있는 영역</h2><div class="empty-area-list">' + empty.join('') + '</div></section>' : '') +
@@ -493,9 +499,10 @@
   }
 
   function renderMission(stats) {
-    const title = model.goalTitle(board.core) || '중심 목표 추가';
-    return '<section class="board-lead"><div><h1>내 만다라트</h1><button class="board-core" type="button" data-edit="core">' +
-      icon('target') + '<span>' + escape(title) + '</span>' + icon(board.core.text ? 'edit' : 'plus') + '</button></div>' +
+    // The board's own name (its core goal) is the page title; tapping it edits the core goal.
+    const named = model.filled(board.core);
+    return '<section class="board-lead"><div><button class="board-title' + (named ? '' : ' unnamed') + '" type="button" data-edit="core">' +
+      '<h1>' + escape(named ? model.goalTitle(board.core) : '중심 목표를 정해 주세요') + '</h1>' + icon(named ? 'edit' : 'plus') + '</button></div>' +
       '<div class="board-progress"><strong>' + stats.percent + '%</strong><progress max="100" value="' + stats.percent +
       '" aria-label="실행 목표 진행률"></progress><small>' + (stats.total ? '실행 목표 ' + stats.total + '개 중 ' + stats.done + '개 완료' :
       '실행 목표를 채워 보세요') + '</small></div></section>';
@@ -1209,6 +1216,7 @@
     savePending = true;
     try {
       const fresh = model.createBoard();
+      fresh.key = newBoardKey();
       await commit(boards.concat([fresh]), boards.length);
     } catch {
       toast('새 목표판을 만들지 못했어요.');
@@ -1223,8 +1231,7 @@
 
   function openBoardMenu() {
     const name = boardName(board, activeBoard);
-    const shared = activeBoard === 0 ? '메이트에게 공개하는 목표는 이 첫 번째 목표판에서 골라요.' :
-      '메이트에게는 첫 번째 목표판의 목표만 공개할 수 있어요.';
+    const shared = '메이트 탭의 "내 목표 공개"에서 이 목표판의 목표도 골라 공개할 수 있어요.';
     showDialog(name, '목표판 ' + (activeBoard + 1) + ' / ' + boards.length,
       '<p class="dialog-copy">' + escape(shared) + '</p>' +
       dialogActions((boards.length > 1 ? actionButton('delete-board', '이 목표판 삭제', 'secondary danger') : '') +
@@ -1232,7 +1239,7 @@
     dialog.querySelector('[data-action="edit-core"]').addEventListener('click', () => openEditor('core'));
     dialog.querySelector('[data-action="delete-board"]')?.addEventListener('click', () => {
       const index = activeBoard;
-      const note = index === 0 ? ' 메이트 공개는 다음 목표판으로 넘어가요.' : '';
+      const note = ' 메이트에게 공개한 이 판의 목표도 사라져요.';
       confirmChange('"' + name + '" 목표판을 지울까요?', '이 판의 목표와 완료 기록, 사진이 모두 삭제되고 되돌릴 수 없어요.' + note, async () => {
         const nextBoards = boards.filter((_, position) => position !== index);
         await commit(nextBoards, Math.min(index, nextBoards.length - 1));
@@ -1250,14 +1257,14 @@
     press = null;
   }
   document.addEventListener('pointerdown', event => {
-    const cell = event.target.closest('[data-cell]');
+    const cell = event.target.closest('[data-cell], [data-hold]');
     if (!cell || event.button > 0 || loading || savePending) return;
     cancelPress();
     cell.classList.add('pressing');
     press = {cell, x: event.clientX, y: event.clientY, timer: setTimeout(() => {
-      const id = cell.dataset.cell;
+      const id = cell.dataset.cell || cell.dataset.hold;
       cancelPress();
-      suppressClick = true;
+      suppressClick = cell;
       setTimeout(() => { suppressClick = false; }, 800);
       native?.haptic?.('medium');
       openEditor(id);
@@ -1268,10 +1275,10 @@
   });
   for (const type of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(type, cancelPress, {passive: true, capture: type === 'scroll'});
   document.addEventListener('contextmenu', event => {
-    const cell = event.target.closest('[data-cell]');
+    const cell = event.target.closest('[data-cell], [data-hold]');
     if (!cell) return;
     event.preventDefault();
-    if (!native && !press) openEditor(cell.dataset.cell);
+    if (!native && !press) openEditor(cell.dataset.cell || cell.dataset.hold);
   });
 
   async function toggleCompletion(id) {
@@ -1297,7 +1304,7 @@
 
   document.addEventListener('click', async event => {
     const control = event.target.closest('[data-action], [data-view], [data-edit], [data-cell], [data-open-area], [data-complete], [data-photo], [data-add-to], [data-board-index], [data-open-mate], [data-mate-goal]');
-    if (control?.dataset.cell && suppressClick) {
+    if (control && suppressClick === control) {
       suppressClick = false;
       return;
     }
@@ -1322,7 +1329,9 @@
       return;
     }
     if (control.dataset.mateGoal) {
-      window.Mates.openGoal(control.closest('[data-board-owner]')?.dataset.boardOwner, control.dataset.mateGoal);
+      const wrap = control.closest('[data-board-owner]');
+      const key = wrap?.dataset.boardKey;
+      window.Mates.openGoal(wrap?.dataset.boardOwner, (key ? key + '/' : '') + control.dataset.mateGoal);
       return;
     }
     if (control.dataset.openArea !== undefined) {
@@ -1451,6 +1460,9 @@
       const saved = await loadBoards();
       if (saved) {
         let changed = false;
+        saved.boards.forEach((item, index) => {
+          if (typeof item.key !== 'string') { item.key = index === 0 ? '' : newBoardKey(); changed = true; }
+        });
         for (const item of saved.boards) {
           if (model.migrateSavedBoard(item)) changed = true;
           if (!item.onboardingComplete) { item.onboardingComplete = true; changed = true; }
@@ -1469,7 +1481,7 @@
     }
     loading = false;
     window.Mates.configure({
-      board: () => boards[0], label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
+      board: () => boards[0], boards: () => boards, boardName, label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
       refreshHome: () => {}, openExternal, badge: updateNav, fillMateBoard, grid: source => renderGrid(source, true),
       openBoard: code => goTo('#mate-' + code),
       accountChanged: () => {

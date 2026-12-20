@@ -169,7 +169,24 @@
   }
 
   const LIKE = 'heart';
-  const actionId = /^[0-7]:[0-7]$/;
+  const mateBoardChoice = new Map();
+  const keyOf = id => (id.includes('/') ? id.slice(0, id.indexOf('/')) : '');
+  const localId = id => (id.includes('/') ? id.slice(id.indexOf('/') + 1) : id);
+
+  // A mate's shared posts grouped into boards (original board first).
+  function mateBoards(code) {
+    const groups = new Map();
+    for (const post of matePosts(code)) {
+      const key = keyOf(post.id);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(post);
+    }
+    return [...groups].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : 0)).map(([key, posts]) => {
+      const core = posts.find(post => localId(post.id) === 'core');
+      return {key, posts, title: core?.title || posts.find(post => post.board)?.board || '목표판'};
+    });
+  }
+  const actionId = /^(?:[a-z0-9]{8}\/)?[0-7]:[0-7]$/;
   const matePosts = code => data.posts.filter(post => post.code === code);
   const recency = post => post.doneAt || post.updatedAt || '';
 
@@ -177,7 +194,7 @@
     const M = window.Mandalart;
     const board = M.createBoard();
     for (const post of posts) {
-      const entry = M.locate(board, post.id);
+      const entry = M.locate(board, localId(post.id));
       if (entry) Object.assign(entry.goal, {text: post.title, doneAt: post.doneAt || null, photo: null});
     }
     return board;
@@ -206,11 +223,12 @@
   }
 
   function mateCard(friend) {
-    const posts = matePosts(friend.code);
-    const core = posts.find(post => post.id === 'core');
-    const count = stats(posts);
-    return '<button type="button" class="mate-card" data-mates-action="open-board" data-mate-code="' + friend.code + '">' + miniBoard(posts) +
-      '<span class="mate-card-copy"><strong>' + app.escape(friend.name) + '</strong><small>' + app.escape(core?.title || '중심 목표 비공개') +
+    const list = mateBoards(friend.code);
+    const first = list[0];
+    const count = stats(matePosts(friend.code));
+    return '<button type="button" class="mate-card" data-mates-action="open-board" data-mate-code="' + friend.code + '">' +
+      '<span class="mini-wrap">' + miniBoard(first?.posts ?? []) + (list.length > 1 ? '<span class="mini-count">목표판 ' + list.length + '개</span>' : '') + '</span>' +
+      '<span class="mate-card-copy"><strong>' + app.escape(friend.name) + '</strong><small>' + app.escape(first?.title || '공개한 목표판 없음') +
       '</small><em>' + (count.total ? '완료 ' + count.done + ' / ' + count.total : '공개한 목표 없음') + '</em></span></button>';
   }
 
@@ -228,7 +246,8 @@
 
   // One compact line per update: avatar · goal · status · like.
   function feedRow(post, showName = true) {
-    const meta = [showName ? post.name : '', post.doneAt ? '완료' : '진행 중', post.area, date.format(new Date(recency(post)))].filter(Boolean);
+    const multi = new Set(matePosts(post.code).map(item => keyOf(item.id))).size > 1;
+    const meta = [showName ? post.name : '', post.doneAt ? '완료' : '진행 중', multi && post.board ? post.board : post.area, date.format(new Date(recency(post)))].filter(Boolean);
     return '<li class="feed-row' + (post.doneAt ? ' done' : '') + '"><button type="button" class="feed-main" data-mates-action="goal" data-mate-code="' + post.code +
       '" data-goal-id="' + post.id + '">' + avatar(post.name, post.tint) + '<span class="feed-copy"><strong>' + app.escape(post.title) +
       '</strong><small>' + app.escape(meta.join(' · ')) + '</small></span>' +
@@ -280,15 +299,21 @@
   }
 
   function renderMate(current) {
-    const posts = matePosts(current.code);
+    const list = mateBoards(current.code);
+    const chosen = list.find(item => item.key === mateBoardChoice.get(current.code)) ?? list[0];
+    const posts = chosen?.posts ?? [];
     const count = stats(posts);
+    const pills = list.length > 1 ? '<nav class="board-pills" aria-label="' + app.escape(current.name) + '님의 목표판">' + list.map(item =>
+      '<button type="button" class="board-pill" data-mates-action="mate-board" data-mate-code="' + current.code + '" data-board-key="' + item.key +
+      '" aria-pressed="' + (item === chosen) + '">' + app.escape(item.title) + '</button>').join('') + '</nav>' : '';
     const recent = posts.filter(post => actionId.test(post.id)).sort((a, b) => recency(b).localeCompare(recency(a))).slice(0, 8);
     queueMicrotask(hydratePhotos);
     return '<section class="mates-page">' +
       '<button type="button" class="button secondary back-area" data-mates-action="back">' + app.icon('people') + '메이트</button>' +
       '<div class="mate-heading"><div><h1>' + app.escape(current.name) + '님의 만다라트</h1><p class="mate-sub">' +
+      (list.length > 1 ? '목표판 ' + list.length + '개 · ' : '') +
       (count.total ? '실행 목표 ' + count.total + '개 중 ' + count.done + '개 완료' : '아직 공개한 실행 목표가 없어요') + '</p></div></div>' +
-      (posts.length ? '<div class="mate-board-wrap" data-board-owner="' + current.code + '">' + app.grid(boardFromPosts(posts)) + '</div>' +
+      pills + (posts.length ? '<div class="mate-board-wrap" data-board-owner="' + current.code + '" data-board-key="' + (chosen?.key ?? '') + '">' + app.grid(boardFromPosts(posts)) + '</div>' +
         '<p class="board-hint">칸을 누르면 자세히 보고 좋아요를 누를 수 있어요.</p>' :
         '<div class="panel"><p class="empty-note">아직 나에게 공개한 목표가 없어요.</p></div>') +
       '<div class="mate-actions">' + button('sharing', app.icon('share') + '내 목표 공개 설정', current.code) + button('block-ask', '차단', current.code) + '</div>' +
@@ -321,11 +346,11 @@
       (accepted.length ? '<div class="mate-cards">' + accepted.map(mateCard).join('') + '</div>' :
         '<div class="panel mate-empty"><p class="empty-note">메이트를 추가하면 서로의 목표판을 보고 좋아요로 응원할 수 있어요.</p>' +
         '<p class="demo-hint">먼저 체험해 보려면 <button type="button" class="text-link inline" data-mates-action="invite">메이트 추가</button>에서 데모 메이트 코드 <strong>DE30DE30DE30DE</strong>를 입력해 보세요.</p></div>') +
+      '<div class="mate-me"><span>내 이름 <strong>' + app.escape(data.profile.name) + '</strong> · 내 코드 <strong>' + data.profile.code + '</strong></span>' +
+      '<button type="button" class="text-link" data-mates-action="name">이름 수정</button></div>' +
       cheersStrip() +
       (feed.length ? '<div class="mate-feed-heading"><h2>최근 소식</h2>' + (accepted.length ? button('sharing', '내 목표 공개') : '') + '</div>' +
         '<ul class="feed-list">' + feed.map(post => feedRow(post)).join('') + '</ul>' : '') +
-      '<div class="mate-me"><span>내 이름 <strong>' + app.escape(data.profile.name) + '</strong> · 코드 ' + data.profile.code + '</span>' +
-      '<button type="button" class="text-link" data-mates-action="name">이름 수정</button></div>' +
       '</section>';
   }
 
@@ -503,10 +528,17 @@
     const friend = friends.find(item => item.code === code);
     if (!friend) return;
     const choices = new Map(data.selected.filter(item => item.code === code).map(item => [item.id, item]));
-    const goals = window.Mandalart.populatedGoals(app.board());
-    const goalList = goals.map(entry => '<label class="check-line share-option"><input type="checkbox" name="goal" value="' +
-      entry.id + '"' + (choices.has(entry.id) ? ' checked' : '') + '><span>' + app.escape(title(entry.goal)) +
-      '</span><small>' + app.escape(app.label(entry)) + '</small></label>').join('');
+    const goals = entriesOf(app.boards());
+    const multiple = app.boards().length > 1;
+    let goalList = '';
+    app.boards().forEach(board => {
+      const items = goals.filter(entry => entry.board === board);
+      if (!items.length) return;
+      if (multiple) goalList += '<p class="share-board">' + app.escape(boardTitle(board)) + '</p>';
+      goalList += items.map(entry => '<label class="check-line share-option"><input type="checkbox" name="goal" value="' +
+        entry.fullId + '"' + (choices.has(entry.fullId) ? ' checked' : '') + '><span>' + app.escape(title(entry.goal)) +
+        '</span><small>' + app.escape(app.label(entry, board)) + '</small></label>').join('');
+    });
     app.dialog(friend.name + '에게 공개', '체크한 목표가 이 메이트의 소식에 표시돼요.',
       '<form id="mate-share-form">' + (goalList ? '<div class="share-list">' + goalList + '</div>' :
         '<p class="dialog-copy">목표판에 목표를 만든 뒤 공개할 수 있어요.</p>') +
@@ -518,12 +550,12 @@
     form.addEventListener('submit', event => {
       event.preventDefault();
       const on = new Set(new FormData(form).getAll('goal'));
-      const posts = goals.filter(entry => on.has(entry.id));
+      const posts = goals.filter(entry => on.has(entry.fullId));
       const allowPhoto = form.elements.photos.checked;
       submit(form, async () => {
         if (allowPhoto) {
           for (const entry of posts) {
-            if (entry.goal.photo) await request('photo', {id: entry.id, data: entry.goal.photo});
+            if (entry.goal.photo) await request('photo', {id: entry.fullId, data: entry.goal.photo});
           }
         }
         await request('sharing', {code, goals: posts.map(entry => ({...snapshot(entry, allowPhoto), allowPhoto}))});
@@ -537,11 +569,33 @@
 
   function title(goal) { return goal.text || '사진 기록'; }
 
-  function snapshot(entry, allowPhoto, board = app.board()) {
+  const fullId = (board, id) => (board.key ? board.key + '/' : '') + id;
+  function boardTitle(board) {
+    const index = app.boards().indexOf(board);
+    return app.boardName(board, index < 0 ? 0 : index);
+  }
+  function entriesOf(boards) {
+    const list = [];
+    for (const board of boards) {
+      for (const entry of window.Mandalart.populatedGoals(board)) list.push({...entry, fullId: fullId(board, entry.id), board});
+    }
+    return list;
+  }
+  function findEntry(id) {
+    const slash = id.indexOf('/');
+    const key = slash < 0 ? '' : id.slice(0, slash);
+    const board = app.boards().find(item => (item.key ?? '') === key);
+    if (!board) return null;
+    const entry = window.Mandalart.locate(board, slash < 0 ? id : id.slice(slash + 1));
+    return entry ? {...entry, fullId: id, board} : null;
+  }
+
+  function snapshot(entry, allowPhoto, board = entry.board ?? app.board()) {
     const tint = entry.groupIndex === null ? 4 : window.Mandalart.groups[entry.groupIndex];
     const area = entry.kind === 'action' ? (board.goals[entry.groupIndex].main.text || '실행 목표') :
       entry.kind === 'core' ? '중심 목표' : '영역 목표';
-    return {id: entry.id, title: title(entry.goal), area, tint, doneAt: entry.goal.doneAt, hasPhoto: allowPhoto && !!entry.goal.photo};
+    return {id: entry.fullId ?? entry.id, title: title(entry.goal), area, board: boardTitle(board), tint, doneAt: entry.goal.doneAt,
+      hasPhoto: allowPhoto && !!entry.goal.photo};
   }
 
   function persistPending(owner = account, queue = pending) {
@@ -562,12 +616,11 @@
         queue.delete(id);
         try {
           if (sharing.has(id)) {
-            const board = app.board();
-            const entry = window.Mandalart.locate(board, id);
-            if (window.Mandalart.filled(entry.goal)) {
+            const entry = findEntry(id);
+            if (entry && window.Mandalart.filled(entry.goal)) {
               const allowPhoto = sharing.get(id);
               if (allowPhoto && entry.goal.photo) await request('photo', {id, data: entry.goal.photo}, owner);
-              await request('goal', {goal: snapshot(entry, allowPhoto, board)}, owner);
+              await request('goal', {goal: snapshot(entry, allowPhoto)}, owner);
             } else {
               await request('goal', {id}, owner);
             }
@@ -589,13 +642,13 @@
 
   function changed(previous, next) {
     if (!canConnect()) return;
-    const before = new Map(window.Mandalart.populatedGoals(previous).map(entry => [entry.id, entry]));
-    const after = new Map(window.Mandalart.populatedGoals(next).map(entry => [entry.id, entry]));
+    const before = new Map(entriesOf(previous).map(entry => [entry.fullId, entry]));
+    const after = new Map(entriesOf(next).map(entry => [entry.fullId, entry]));
     for (const id of new Set([...before.keys(), ...after.keys()])) {
       const old = before.get(id);
       const current = after.get(id);
       if (!old || !current || old.goal.photo !== current.goal.photo ||
-          JSON.stringify(snapshot(old, true, previous)) !== JSON.stringify(snapshot(current, true, next))) pending.add(id);
+          JSON.stringify(snapshot(old, true)) !== JSON.stringify(snapshot(current, true))) pending.add(id);
     }
     persistPending();
     flush();
@@ -656,6 +709,11 @@
       return;
     }
     if (action === 'goal' && code) return openGoal(code, control.dataset.goalId);
+    if (action === 'mate-board' && code) {
+      mateBoardChoice.set(code, control.dataset.boardKey);
+      repaint();
+      return;
+    }
     if (action === 'like' && code) return toggleLike(control);
     if (action === 'invite') return inviteDialog();
     if (action === 'sharing') return shareDialog(code);

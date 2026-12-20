@@ -157,7 +157,7 @@ async function matesApi(request, response, url, cors) {
     await boards.putPhoto(user, await readJson(request, boardPhotoLimit + 400));
     return send(response, 200, {ok: true}, cors);
   }
-  const data = await readJson(request, route === 'photo' ? photoLimit + 200 : 40_000);
+  const data = await readJson(request, route === 'photo' ? photoLimit + 200 : route === 'sharing' ? 300_000 : 40_000);
   await mates.update(user, route, data);
   send(response, 200, {ok: true}, cors);
 }
