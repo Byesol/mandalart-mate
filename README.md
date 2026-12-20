@@ -79,7 +79,7 @@ Android 앱 ID와 iOS 번들 ID는 `io.github.byesol.mandalartmate`입니다.
 | 메이트 API | `https://mates-api-194408282768.asia-northeast3.run.app` (Cloud Run `mates-api`) |
 | Google OAuth 리디렉션 URI | `https://mates-api-194408282768.asia-northeast3.run.app/auth/callback` |
 | 카카오 Redirect URI | 위와 같은 주소. REST API 키는 `KAKAO_CLIENT_ID` 환경변수, Client Secret은 Secret Manager `kakao-client-secret` |
-| 비밀 값 | Secret Manager `auth-state-key`, `google-client-secret`, `kakao-client-secret` |
+| 비밀 값 | Secret Manager `auth-state-key`, `google-client-secret`, `kakao-client-secret`, `apple-private-key` |
 | Firebase 웹 설정 | `config/firebase.mobile.json` (공개 설정값) |
 
 서버 배포:
@@ -98,4 +98,4 @@ gcloud run deploy mates-api --source . --project=mandalart-mate-515804 --region=
 | `MANDALART_MATES_API_URL` | `https://mates-api-194408282768.asia-northeast3.run.app` |
 | `MANDALART_FIREBASE_CONFIG` | `config/firebase.mobile.json` |
 
-Apple 로그인은 Apple Developer 팀이 준비되면 서버에 같은 방식으로 추가합니다. Google 로그인 동의 화면은 현재 '테스트 중'이라 Google Cloud 콘솔의 테스트 사용자만 로그인할 수 있습니다.
+Apple 로그인은 Services ID `io.github.byesol.mandalartmate.signin`(팀 `5B2MYJQS6K`, 키 ID `8PF7DWDZ89`)로 연결되어 있고 개인 키는 Secret Manager `apple-private-key`에 있습니다. Apple Developer의 Services ID 리턴 URL은 위 Google 리디렉션 URI와 같은 주소입니다. Google 로그인 동의 화면은 현재 '테스트 중'이라 Google Cloud 콘솔의 테스트 사용자만 로그인할 수 있습니다.

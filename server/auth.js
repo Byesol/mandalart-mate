@@ -101,9 +101,37 @@ export const providers = {
     }
   },
   apple: {
-    ready: () => false
+    ready: () => Boolean(process.env.APPLE_TEAM_ID && process.env.APPLE_KEY_ID && process.env.APPLE_SERVICES_ID &&
+      process.env.APPLE_PRIVATE_KEY),
+    authorize(redirect, state) {
+      const url = new URL('https://appleid.apple.com/auth/authorize');
+      url.search = new URLSearchParams({client_id: process.env.APPLE_SERVICES_ID, redirect_uri: redirect,
+        response_type: 'code', response_mode: 'query', state});
+      return url.href;
+    },
+    async user(code, redirect) {
+      const clientId = process.env.APPLE_SERVICES_ID;
+      const data = await postForm('https://appleid.apple.com/auth/token', {client_id: clientId,
+        client_secret: appleClientSecret(), code, grant_type: 'authorization_code', redirect_uri: redirect});
+      const claims = decodeJwt(data.id_token);
+      if (!claims || claims.iss !== 'https://appleid.apple.com' || claims.aud !== clientId ||
+          !(claims.exp * 1000 > Date.now()) || !/^[A-Za-z0-9._-]{1,100}$/.test(claims.sub ?? '')) {
+        throw new HttpError(401, 'Apple 계정을 확인할 수 없어요.');
+      }
+      return 'apple:' + claims.sub;
+    }
   }
 };
+
+function appleClientSecret() {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({alg: 'ES256', kid: process.env.APPLE_KEY_ID}));
+  const body = base64url(JSON.stringify({iss: process.env.APPLE_TEAM_ID, iat: now, exp: now + 300,
+    aud: 'https://appleid.apple.com', sub: process.env.APPLE_SERVICES_ID}));
+  const key = crypto.createPrivateKey(process.env.APPLE_PRIVATE_KEY.replace(/\\n/g, '\n'));
+  const signature = crypto.sign('sha256', Buffer.from(header + '.' + body), {key, dsaEncoding: 'ieee-p1363'});
+  return header + '.' + body + '.' + base64url(signature);
+}
 
 export const lifetimes = {stateLifetime, codeLifetime};
 export const randomToken = () => base64url(crypto.randomBytes(32));
