@@ -34,7 +34,7 @@
   function createBoard() {
     return {
       version: 1,
-      onboardingComplete: false,
+      onboardingComplete: true,
       core: emptyGoal(),
       goals: groups.map(block => ({
         block,

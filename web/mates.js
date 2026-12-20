@@ -198,7 +198,8 @@
       (friends ? '<div class="mate-filters" role="group" aria-label="메이트별 소식"><button class="mate-filter" type="button" data-mates-action="filter" data-mate-code="" aria-pressed="' + (!filter) +
         '"><span class="mate-avatar all-mates">' + app.icon('people') + '</span><span>모두</span></button>' + friends + '</div>' : '') +
       '<div class="mate-feed-heading"><h2>' + (current ? app.escape(current.name) + '님의 목표' : '메이트 소식') + '</h2>' +
-      (accepted.length ? button('sharing', '목표 공개', filter) : '') + '</div>' +
+      '<div class="mate-feed-actions">' + (current ? button('board', '목표판 보기', filter) : '') +
+      (accepted.length ? button('sharing', '목표 공개', filter) : '') + '</div></div>' +
       (thanks ? '<section class="mate-thanks"><h2>받은 응원</h2>' + thanks + '</section>' : '') +
       (posts.length ? '<div class="mate-feed">' + posts.map(feedCard).join('') + '</div>' :
         '<div class="panel"><p class="empty-note">' + (accepted.length ? '메이트가 공개한 목표가 여기에 보여요.' :
@@ -430,6 +431,7 @@
       document.querySelector('.mate-filter[data-mate-code="' + code + '"]')?.focus({preventScroll: true});
       return;
     }
+    if (action === 'board' && code) return app.openBoard(code);
     if (action === 'invite') return inviteDialog();
     if (action === 'sharing') return shareDialog(code);
     if (action === 'name') return nameDialog();

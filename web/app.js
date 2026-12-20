@@ -34,6 +34,8 @@
   ];
 
   let board = model.createBoard();
+  let boards = [board];
+  let activeBoard = 0;
   let view = 'board';
   let activeGroup = null;
   let homeMate = '';
@@ -66,40 +68,60 @@
     return dbPromise;
   }
 
-  async function loadBoard() {
+  async function readKey(key) {
     const database = await db();
     if (!database) {
-      const data = localStorage.getItem(localKey);
+      const data = localStorage.getItem(localKey + (key === 'current' ? '' : '-' + key));
       return data ? JSON.parse(data) : null;
     }
     return new Promise((resolve, reject) => {
-      const request = database.transaction('boards').objectStore('boards').get('current');
+      const request = database.transaction('boards').objectStore('boards').get(key);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
   }
 
-  async function persist(nextBoard) {
+  // All boards live in one record. The first board is the one shared with mates.
+  async function loadBoards() {
+    const saved = await readKey('collection');
+    if (saved?.version === 2 && Array.isArray(saved.boards) && saved.boards.length) return saved;
+    const legacy = await readKey('current');
+    return legacy?.version === 1 ? {version: 2, active: 0, boards: [legacy]} : null;
+  }
+
+  async function persistBoards(collection) {
     const database = await db();
     if (!database) {
-      localStorage.setItem(localKey, JSON.stringify(nextBoard));
+      localStorage.setItem(localKey + '-collection', JSON.stringify(collection));
       return;
     }
     await new Promise((resolve, reject) => {
       const transaction = database.transaction('boards', 'readwrite');
       transaction.oncomplete = resolve;
       transaction.onabort = () => reject(transaction.error);
-      transaction.objectStore('boards').put(nextBoard, 'current');
+      transaction.objectStore('boards').put(collection, 'collection');
     });
+  }
+
+  async function commit(nextBoards, nextActive) {
+    await persistBoards({version: 2, active: nextActive, boards: nextBoards});
+    const previousPrimary = boards[0];
+    boards = nextBoards;
+    activeBoard = nextActive;
+    board = boards[activeBoard];
+    if (previousPrimary !== boards[0]) window.Mates.changed(previousPrimary, boards[0]);
   }
 
   async function update(change) {
     const nextBoard = JSON.parse(JSON.stringify(board));
     change(nextBoard);
-    await persist(nextBoard);
-    const previous = board;
-    board = nextBoard;
-    window.Mates.changed(previous, board);
+    const nextBoards = boards.slice();
+    nextBoards[activeBoard] = nextBoard;
+    await commit(nextBoards, activeBoard);
+  }
+
+  function boardName(target, index) {
+    return model.goalTitle(target.core) || '목표판 ' + (index + 1);
   }
 
   function toast(message) {
@@ -207,19 +229,15 @@
   }
 
   function homeRail() {
-    const tones = ['#fcf5dd', '#e1fb78', '#ffdb78', '#bce4fd', '#ffd0bd'];
-    const members = window.Mates.homeMembers();
-    const chips = members.map((mate, index) => {
-      const initial = Array.from(mate.name.trim())[0] || 'M';
-      return '<button class="home-avatar-button" type="button" data-home-mate="' + escape(mate.code) +
-        '" aria-pressed="' + (homeMate === mate.code) + '"><span class="home-avatar" style="--avatar-tone:' +
-        tones[(index + 1) % tones.length] + '">' + escape(initial) + '</span><span class="home-avatar-name">' +
-        escape(mate.name) + '</span></button>';
+    const chips = boards.map((item, index) => {
+      const current = index === activeBoard;
+      return '<button class="home-avatar-button" type="button" data-board-index="' + index + '" aria-pressed="' + current +
+        '" aria-label="' + escape(boardName(item, index)) + (current ? ' (선택됨, 누르면 관리)' : '') + '"><span class="home-avatar home-self' +
+        (current ? '' : ' home-other') + '">' + icon('grid') + '</span><span class="home-avatar-name">' + escape(boardName(item, index)) +
+        '</span></button>';
     }).join('');
-    return '<div class="home-avatars"><button class="home-avatar-button" type="button" data-view="board" aria-pressed="' +
-      !homeMate + '"><span class="home-avatar home-self">' + icon('grid') + '</span><span class="home-avatar-name">내 목표판</span></button>' +
-      chips + '<button class="home-avatar-button" type="button" data-view="mates"><span class="home-avatar home-add">' +
-      icon('plus') + '</span><span class="home-avatar-name">메이트 추가</span></button></div>';
+    return '<div class="home-avatars">' + chips + '<button class="home-avatar-button" type="button" data-action="new-board">' +
+      '<span class="home-avatar home-add">' + icon('plus') + '</span><span class="home-avatar-name">새 목표판</span></button></div>';
   }
 
   function toMateBoard(preview) {
@@ -233,42 +251,40 @@
   }
 
   function homePanel() {
-    if (!homeMate) {
-      return renderMission(model.progress(board)) + renderGrid() +
-        '<p class="board-hint">칸을 눌러 목표와 사진을 넣으세요.</p>';
-    }
+    return renderMission(model.progress(board)) + renderGrid() +
+      '<p class="board-hint">칸을 눌러 목표와 사진을 넣으세요.</p>';
+  }
+
+  function matePanel() {
+    const back = '<button type="button" class="button secondary back-area" data-view="mates">' + icon('people') + '메이트</button>';
     if (mateError) {
-      return '<div class="panel"><p class="empty-note">' + escape(mateError) + '</p>' +
+      return back + '<div class="panel"><p class="empty-note">' + escape(mateError) + '</p>' +
         '<button type="button" class="button secondary" data-action="refresh-mate">다시 불러오기</button></div>';
     }
     const known = window.Mates.homeMembers().find(mate => mate.code === homeMate);
     const preview = matePreview;
     const name = preview?.name ?? known?.name ?? '메이트';
-    return '<div class="page-heading friend-heading"><div><h1>' + escape(name) + '님의 만다라트</h1><p>' +
+    return back + '<div class="page-heading friend-heading"><div><h1>' + escape(name) + '님의 만다라트</h1><p>' +
       (preview ? '나에게 공개한 목표 ' + preview.posts.length + '개' : '목표를 불러오는 중이에요.') +
       '</p></div></div>' + (preview ? renderGrid(toMateBoard(preview), true) : '');
   }
 
-  async function refreshHome() {
+  async function loadMateBoard() {
     const request = ++homeRequest;
     const key = homeMate;
-    if (!board.onboardingComplete) return;
-    window.Mates.refreshHome().then(() => {
-      const home = $('home-mates');
-      if (home && view === 'board' && request === homeRequest) home.innerHTML = homeRail();
-    });
     if (!key) return;
     try {
       const next = await window.Mates.boardFor(key);
-      if (request !== homeRequest || view !== 'board') return;
+      if (request !== homeRequest || homeMate !== key) return;
       matePreview = next;
       mateError = '';
     } catch (reason) {
-      if (request !== homeRequest || view !== 'board') return;
+      if (request !== homeRequest || homeMate !== key) return;
       matePreview = null;
       mateError = reason.message;
     }
-    $('home-board').innerHTML = homePanel();
+    const target = $('mate-board');
+    if (target) target.innerHTML = matePanel();
   }
 
   function openMateGoal(id) {
@@ -331,61 +347,14 @@
       (lists || '<section class="panel"><p class="empty-note">아직 완료한 목표가 없어요.</p></section>');
   }
 
-  function renderOnboarding() {
-    const area = Boolean(board.core.text);
-    return '<section class="onboarding-page" aria-labelledby="onboarding-title">' +
-      '<div class="onboarding-mark">' + icon(area ? 'grid' : 'target') + '</div>' +
-      '<p class="onboarding-step">시작하기 · ' + (area ? '2' : '1') + ' / 2</p>' +
-      '<h1 id="onboarding-title">' + (area ? '첫 목표 영역을 정해요' : '가장 이루고 싶은 목표는?') + '</h1>' +
-      '<p class="onboarding-description">' + (area ? '중심 목표를 이루는 데 필요한 영역 하나부터 시작해요.' : '만다라트 한가운데에 놓을 목표를 한 줄로 적어 보세요.') + '</p>' +
-      '<form id="onboarding-form"><label class="field">' + (area ? '영역 이름' : '중심 목표') +
-      '<input name="goal" maxlength="48" required placeholder="' + (area ? '예: 건강' : '예: 균형 잡힌 한 해 보내기') + '"></label>' +
-      (area ? '<div class="onboarding-suggestions" aria-label="영역 이름 추천">' +
-        ['건강', '커리어', '관계'].map(name => '<button type="button" class="button secondary" data-onboarding-name="' + name + '">' + name + '</button>').join('') + '</div>' : '') +
-      '<p class="form-error" id="onboarding-error" role="alert"></p>' +
-      '<button type="submit" class="button primary">' + (area ? '목표판 만들기' : '다음') + '</button>' +
-      '<button type="button" class="text-button" data-action="skip-onboarding">건너뛰기</button></form></section>';
-  }
-
-  async function saveOnboarding(value = null) {
-    if (savePending || board.onboardingComplete) return;
-    savePending = true;
-    try {
-      const area = Boolean(board.core.text);
-      await update(next => {
-        if (value === null) next.onboardingComplete = true;
-        else if (!area) next.core.text = value;
-        else {
-          next.goals[0].main.text = value;
-          next.onboardingComplete = true;
-        }
-      });
-      if (board.onboardingComplete) switchView('board');
-      else {
-        render();
-        $('onboarding-title').setAttribute('tabindex', '-1');
-        $('onboarding-title').focus({preventScroll: true});
-      }
-    } catch {
-      $('onboarding-error').textContent = '목표를 저장하지 못했어요. 다시 시도해 주세요.';
-    } finally {
-      savePending = false;
-    }
-  }
-
   function render() {
-    document.body.classList.toggle('show-onboarding', !board.onboardingComplete);
-    if (!board.onboardingComplete) {
-      $('main-view').innerHTML = renderOnboarding();
-      return;
-    }
     const stats = model.progress(board);
     const nav = navMarkup();
-    document.querySelector('[data-action="images"]').hidden = view === 'board' && !!homeMate;
+    document.querySelector('[data-action="images"]').hidden = !!homeMate;
     $('desktop-nav').innerHTML = nav;
     $('mobile-nav').innerHTML = nav;
     if (view === 'mates') {
-      $('main-view').innerHTML = window.Mates.render();
+      $('main-view').innerHTML = homeMate ? '<div id="mate-board">' + matePanel() + '</div>' : window.Mates.render();
       return;
     }
     if (view === 'completed') {
@@ -394,7 +363,7 @@
     }
     const main = $('main-view');
     if (view === 'board') {
-      main.innerHTML = '<nav id="home-mates" aria-label="홈의 메이트">' + homeRail() +
+      main.innerHTML = '<nav id="home-boards" aria-label="내 목표판">' + homeRail() +
         '</nav><div id="home-board">' + homePanel() + '</div>';
       return;
     }
@@ -842,7 +811,7 @@
       mateError = '';
     }
     homeMate = code;
-    view = fragment === '#completed' ? 'completed' : fragment === '#mates' ? 'mates' :
+    view = fragment === '#completed' ? 'completed' : fragment === '#mates' || mate ? 'mates' :
       fragment === '#areas' || area ? 'areas' : 'board';
     activeGroup = area ? Number(area[1]) - 1 : null;
   }
@@ -852,8 +821,8 @@
     render();
     window.scrollTo(0, 0);
     $('main').focus({preventScroll: true});
-    if (view === 'mates' && board.onboardingComplete) window.Mates.open();
-    if (view === 'board') refreshHome();
+    if (view === 'mates' && !homeMate) window.Mates.open();
+    if (homeMate) loadMateBoard();
   }
 
   function goTo(fragment) {
@@ -890,6 +859,56 @@
     openAddPicker();
   }
 
+  async function selectBoard(index) {
+    if (savePending || index === activeBoard || !boards[index]) return;
+    savePending = true;
+    try {
+      await commit(boards, index);
+      render();
+      window.scrollTo(0, 0);
+    } catch {
+      toast('목표판을 바꾸지 못했어요.');
+    } finally {
+      savePending = false;
+    }
+  }
+
+  async function addBoard() {
+    if (savePending) return;
+    savePending = true;
+    try {
+      const fresh = model.createBoard();
+      await commit(boards.concat([fresh]), boards.length);
+    } catch {
+      toast('새 목표판을 만들지 못했어요.');
+      return;
+    } finally {
+      savePending = false;
+    }
+    render();
+    window.scrollTo(0, 0);
+    openEditor('core');
+  }
+
+  function openBoardMenu() {
+    const name = boardName(board, activeBoard);
+    const shared = activeBoard === 0 ? '메이트에게 공개하는 목표는 이 첫 번째 목표판에서 골라요.' :
+      '메이트에게는 첫 번째 목표판의 목표만 공개할 수 있어요.';
+    showDialog(name, '목표판 ' + (activeBoard + 1) + ' / ' + boards.length,
+      '<p class="dialog-copy">' + escape(shared) + '</p>' +
+      dialogActions((boards.length > 1 ? actionButton('delete-board', '이 목표판 삭제', 'secondary danger') : '') +
+        actionButton('edit-core', '중심 목표 편집', 'primary')));
+    dialog.querySelector('[data-action="edit-core"]').addEventListener('click', () => openEditor('core'));
+    dialog.querySelector('[data-action="delete-board"]')?.addEventListener('click', () => {
+      const index = activeBoard;
+      const note = index === 0 ? ' 메이트 공개는 다음 목표판으로 넘어가요.' : '';
+      confirmChange('"' + name + '" 목표판을 지울까요?', '이 판의 목표와 완료 기록, 사진이 모두 삭제되고 되돌릴 수 없어요.' + note, async () => {
+        const nextBoards = boards.filter((_, position) => position !== index);
+        await commit(nextBoards, Math.min(index, nextBoards.length - 1));
+      }, '목표판을 지웠어요.', '삭제', () => openBoardMenu());
+    });
+  }
+
   async function toggleCompletion(id) {
     const entry = model.locate(board, id);
     if (!entry || !model.filled(entry.goal)) return;
@@ -910,32 +929,22 @@
     }
   }
 
-  document.addEventListener('submit', event => {
-    if (event.target.id !== 'onboarding-form') return;
-    event.preventDefault();
-    const field = event.target.elements.goal;
-    const title = field.value.trim();
-    if (title) void saveOnboarding(title);
-    else field.focus();
-  });
-
   document.addEventListener('click', async event => {
-    const suggestion = event.target.closest('[data-onboarding-name]');
-    if (suggestion) {
-      const field = $('onboarding-form').elements.goal;
-      field.value = suggestion.dataset.onboardingName;
-      field.focus();
-      return;
-    }
-    const control = event.target.closest('[data-action], [data-view], [data-edit], [data-open-area], [data-complete], [data-photo], [data-add-to], [data-home-mate], [data-mate-goal]');
+    const control = event.target.closest('[data-action], [data-view], [data-edit], [data-open-area], [data-complete], [data-photo], [data-add-to], [data-board-index], [data-open-mate], [data-mate-goal]');
     if (!control || loading || savePending) return;
     if (control.dataset.view) {
       event.preventDefault();
       switchView(control.dataset.view);
       return;
     }
-    if (control.dataset.homeMate) {
-      goTo('#mate-' + control.dataset.homeMate);
+    if (control.dataset.openMate) {
+      goTo('#mate-' + control.dataset.openMate);
+      return;
+    }
+    if (control.dataset.boardIndex !== undefined) {
+      const index = Number(control.dataset.boardIndex);
+      if (index === activeBoard) openBoardMenu();
+      else await selectBoard(index);
       return;
     }
     if (control.dataset.mateGoal) {
@@ -965,8 +974,8 @@
     }
 
     switch (control.dataset.action) {
-      case 'skip-onboarding':
-        await saveOnboarding();
+      case 'new-board':
+        await addBoard();
         break;
       case 'close':
         closeDialog();
@@ -980,8 +989,8 @@
         break;
       case 'refresh-mate':
         mateError = '';
-        $('home-board').innerHTML = homePanel();
-        refreshHome();
+        $('mate-board').innerHTML = matePanel();
+        loadMateBoard();
         break;
       case 'share':
         openShare();
@@ -1032,6 +1041,9 @@
     if (savePending) event.preventDefault();
   });
   dialog.addEventListener('close', clearPreview);
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) closeDialog();
+  });
   window.addEventListener('popstate', () => {
     if (dialog.open && !savePending) dialog.close();
     showScreen();
@@ -1041,10 +1053,17 @@
     const exportButton = document.querySelector('[data-action="images"]');
     exportButton.innerHTML = icon('download');
     try {
-      const saved = await loadBoard();
-      if (saved?.version === 1) {
-        board = saved;
-        if (model.migrateSavedBoard(board)) await persist(board);
+      const saved = await loadBoards();
+      if (saved) {
+        let changed = false;
+        for (const item of saved.boards) {
+          if (model.migrateSavedBoard(item)) changed = true;
+          if (!item.onboardingComplete) { item.onboardingComplete = true; changed = true; }
+        }
+        boards = saved.boards;
+        activeBoard = Math.min(Math.max(0, saved.active | 0), boards.length - 1);
+        board = boards[activeBoard];
+        await persistBoards({version: 2, active: activeBoard, boards});
       }
     } catch {
       toast('저장한 목표를 불러오지 못했어요.');
@@ -1055,18 +1074,19 @@
     }
     loading = false;
     window.Mates.configure({
-      board: () => board, label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
-      refreshHome: () => { if (view === 'board') void refreshHome(); },
+      board: () => boards[0], label: entryLabel, icon, escape, dialog: showDialog, close: closeDialog, toast, refresh: render,
+      refreshHome: () => {},
+      openBoard: code => goTo('#mate-' + code),
       accountChanged: () => {
         if (dialog.open && !savePending) closeDialog();
-        if (homeMate) switchView('board');
+        if (homeMate) switchView('mates');
         else render();
       }
     });
     readScreen();
     render();
-    if (view === 'mates' && board.onboardingComplete) window.Mates.open();
-    if (view === 'board') refreshHome();
+    if (view === 'mates' && !homeMate) window.Mates.open();
+    if (homeMate) loadMateBoard();
     native?.onBack(({canGoBack}) => {
       if (savePending) return;
       if (dialog.open) closeDialog();

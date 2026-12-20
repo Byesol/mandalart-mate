@@ -20,6 +20,7 @@
     "@capacitor/core": "8.6.2",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/ios": "8.6.2",
+    "@capacitor/keyboard": "8.0.6",
     "@capacitor/share": "8.0.3",
     "firebase": "12.19.0"
   },

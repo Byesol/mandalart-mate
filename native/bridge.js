@@ -4,6 +4,7 @@ import {Browser} from '@capacitor/browser';
 import {Camera, CameraResultType, CameraSource} from '@capacitor/camera';
 import {Directory, Filesystem} from '@capacitor/filesystem';
 import {Share} from '@capacitor/share';
+import {Keyboard} from '@capacitor/keyboard';
 import {createNativeAuth} from './auth.js';
 
 const hostedMates = 'https://mandalart-mate-goals.aridninja3.chatgpt.site/#mates';
@@ -44,6 +45,11 @@ async function shareImage(blob, name) {
     data: await base64Of(blob)
   });
   await Share.share({title: name, files: [destination.uri], dialogTitle: '만다라트 이미지'});
+}
+
+if (Capacitor.getPlatform() === 'ios') {
+  // Hide the ^ v ✓ bar that iOS puts above the keyboard.
+  Keyboard.setAccessoryBarVisible({isVisible: false}).catch(() => {});
 }
 
 if (Capacitor.isNativePlatform()) {
