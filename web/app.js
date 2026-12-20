@@ -198,7 +198,7 @@
     return '<section class="board-lead"><div><h1>내 만다라트</h1><button class="board-core" type="button" data-edit="core">' +
       icon('target') + '<span>' + escape(title) + '</span>' + icon(board.core.text ? 'edit' : 'plus') + '</button></div>' +
       '<div class="board-progress"><strong>' + stats.percent + '%</strong><progress max="100" value="' + stats.percent +
-      '" aria-label="실행 목표 진행률"></progress><small>' + stats.done + ' / ' + stats.total + ' 완료</small></div></section>';
+      '" aria-label="목표 진행률"></progress><small>' + stats.done + ' / ' + stats.total + ' 완료</small></div></section>';
   }
 
   function renderGridBlock(block, source = board, readonly = false) {
@@ -375,7 +375,9 @@
       return;
     }
     const wasExpanded = main.querySelector('.area-board[data-area="' + activeGroup + '"]')?.open;
-    main.innerHTML = activeGroup === null ? renderAreas() : renderArea(activeGroup);
+    main.innerHTML = activeGroup === null
+      ? '<nav id="home-boards" aria-label="내 목표판">' + homeRail() + '</nav>' + renderAreas()
+      : renderArea(activeGroup);
     if (wasExpanded) main.querySelector('.area-board').open = true;
   }
 
