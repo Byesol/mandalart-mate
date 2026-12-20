@@ -378,3 +378,13 @@ dialog { transform: translateY(calc(-1 * var(--keyboard, 0px))); transition: tra
 .check-line.block-line { margin-top: 8px; }
 .demo-hint { margin-top: 10px; color: var(--muted); font-size: .8rem; }
 .demo-hint strong { color: var(--ink); letter-spacing: .04em; }
+
+/* Denser cells: fit 3–4 short lines like a paper mandalart, keeping the colored tiles. */
+.grid-panel { padding: 5px; }
+.board { gap: 4px; }
+.cell { aspect-ratio: 1 / 1.08; overflow: hidden; padding: 2px 1px; font-size: clamp(.48rem, 2.05vw, .8rem); line-height: 1.08; letter-spacing: -.035em; font-weight: 650; }
+.cell span:not(.cell-mark) { -webkit-line-clamp: 4; }
+.cell.goal, .cell.core { font-size: clamp(.56rem, 2.55vw, .9rem); line-height: 1.12; }
+.cell.goal span:not(.cell-mark), .cell.core span:not(.cell-mark) { -webkit-line-clamp: 3; }
+.cell.done:not(.photographed) { padding-block: 7px 1px; }
+.cell.photographed .cell-text { font-size: clamp(.47rem, 2vw, .66rem); line-height: 1.2; }
