@@ -4,7 +4,7 @@ import * as M from '../lib/model.ts';
 import type {Board, Goal, Kind} from '../lib/model.ts';
 import {Icon} from './icon';
 import {T} from './kit';
-import {color, fonts, gutter, maxWidth} from './theme';
+import {color, fonts, gutter, maxWidth, strike} from './theme';
 
 export const useContentWidth = () => Math.min(useWindowDimensions().width, maxWidth) - gutter * 2;
 const clamp = (min: number, value: number, max: number) => Math.min(max, Math.max(min, value));
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   block: {flexDirection: 'row', flexWrap: 'wrap', gap: 1, padding: 1, borderRadius: 7},
   cell: {alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1.5, borderRadius: 4, overflow: 'hidden'},
   text: {textAlign: 'center', width: '100%'},
-  done: {textDecorationLine: 'line-through', textDecorationColor: '#00000066'},
+  done: strike('#00000066'),
   caption: {position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fffdf0e8', paddingHorizontal: 1},
   mark: {position: 'absolute', top: 1, right: 1, width: 11, height: 11, borderRadius: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent}
 });

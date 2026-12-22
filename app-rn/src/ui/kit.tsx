@@ -99,6 +99,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center'},
   panel: {backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: 14, padding: 14},
   checkLine: {flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 6},
-  checkBox: {width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: '#6a6a6a', alignItems: 'center', justifyContent: 'center'},
-  pill: {minHeight: 38, maxWidth: 240, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: color.line}
+  // Not quite transparent: Android drops the rounded corners when a background is added later.
+  checkBox: {backgroundColor: '#00000001', width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: '#6a6a6a', alignItems: 'center', justifyContent: 'center'},
+  pill: {backgroundColor: '#00000001', minHeight: 38, maxWidth: 240, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: color.line}
 });

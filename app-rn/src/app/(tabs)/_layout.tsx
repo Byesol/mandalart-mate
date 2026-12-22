@@ -75,7 +75,8 @@ const styles = StyleSheet.create({
   dot: {width: 6, height: 6, borderRadius: 2, backgroundColor: '#121212'},
   tabs: {flexDirection: 'row', paddingTop: 5, borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.bg},
   tab: {flex: 1, minHeight: 53, alignItems: 'center', justifyContent: 'center', gap: 3},
-  tabIcon: {width: 38, height: 26, borderRadius: 7, alignItems: 'center', justifyContent: 'center'},
+  // Android drops the rounded corners when a background is added later, so there is always one.
+  tabIcon: {width: 38, height: 26, borderRadius: 7, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center'},
   badge: {position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, borderWidth: 1.5, borderColor: '#000',
     alignItems: 'center', justifyContent: 'center', backgroundColor: color.badge}
 });

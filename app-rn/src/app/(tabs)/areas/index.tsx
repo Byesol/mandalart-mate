@@ -10,7 +10,7 @@ import {BoardRail} from '../../../ui/board-rail';
 import {Icon} from '../../../ui/icon';
 import {Progress, T, TextLink, Title} from '../../../ui/kit';
 import {Screen} from '../../../ui/screen';
-import {color} from '../../../ui/theme';
+import {color, strike} from '../../../ui/theme';
 
 const hold = (id: string) => () => { haptic('medium'); openEditor(id); };
 
@@ -86,7 +86,7 @@ function Row({goal, id, boardKey, tile, first}: {goal: Goal; id: string; boardKe
         onPress={() => toggleGoal(boardKey, id)} onLongPress={hold(id)} delayLongPress={480} style={({pressed}) => [styles.row, pressed && {opacity: 0.55}]}>
         <View style={[styles.check, {borderColor: tile}, done && {backgroundColor: tile}]}>{done && <Icon name="check" size={15} color="#1b1d16" stroke={2.6} />}</View>
         <View style={{flex: 1, gap: 1}}>
-          <T size={15.5} w={600} c={done ? color.muted : color.ink} style={[{lineHeight: 22}, done && {textDecorationLine: 'line-through', textDecorationColor: '#ffffff55'}]}>{title}</T>
+          <T size={15.5} w={600} c={done ? color.muted : color.ink} style={[{lineHeight: 22}, done && strike('#ffffff55')]}>{title}</T>
           {goal.doneAt ? <T size={12} w={700} c={color.accent}>{M.shortDate(goal.doneAt)} 완료</T> : null}
         </View>
       </Pressable>
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   list: {borderWidth: 1, borderColor: color.line, borderRadius: 13, backgroundColor: color.surface, overflow: 'hidden'},
   divided: {borderTopWidth: 1, borderTopColor: color.hairline},
   row: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 53, paddingLeft: 13, paddingRight: 10, paddingVertical: 6},
-  check: {width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center'},
+  check: {width: 24, height: 24, borderRadius: 12, borderWidth: 2, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center'},
   add: {flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 50, paddingHorizontal: 17},
   core: {borderWidth: 1, borderStyle: 'dashed', borderColor: '#555', borderRadius: 13, marginBottom: 18},
   chip: {flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#464646', borderRadius: 999}

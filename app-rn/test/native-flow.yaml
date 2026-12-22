@@ -47,6 +47,7 @@ appId: io.github.byesol.mandalartmate
 - tapOn: '이미지 저장'
 - tapOn: '고른 목표를 이미지로 저장'
 - tapOn: '전체 선택'
+- takeScreenshot: 06-pick
 - tapOn: '이미지 만들기'
 - extendedWaitUntil: {visible: '이미지 미리보기', timeout: 15000}
 - takeScreenshot: 07-image
