@@ -36,6 +36,19 @@ if (!version) {
     relationships: {app: {data: {type: 'apps', id: APP}}}}})).data;
   console.log('created version', VERSION);
 } else console.log('version exists', VERSION, version.attributes.appStoreState);
+if (['WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'].includes(version.attributes.appStoreState)) {
+  const subs = (await api('GET', `/v1/reviewSubmissions?filter[app]=${APP}&filter[platform]=IOS&limit=20`)).data
+    .filter(s => s.attributes.state === 'WAITING_FOR_REVIEW');
+  for (const s of subs) {
+    await api('PATCH', `/v1/reviewSubmissions/${s.id}`, {data: {type: 'reviewSubmissions', id: s.id, attributes: {canceled: true}}});
+    console.log('review submission canceled to swap the build', s.id);
+  }
+  for (let i = 0; i < 40; i++) {
+    const state = (await api('GET', `/v1/appStoreVersions/${version.id}`)).data.attributes.appStoreState;
+    if (!['WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'].includes(state) || !subs.length) { console.log('version state now', state); break; }
+    await sleep(10000);
+  }
+}
 
 // 2) what's new + screenshots for every localization (ko)
 const locs = (await api('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data;
