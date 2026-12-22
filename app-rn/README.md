@@ -32,6 +32,11 @@ npm run web
 
 `ios/`와 `android/`는 `npx expo prebuild`가 만들며 저장소에 넣지 않습니다. 네이티브 설정은 `app.config.ts`에서 바꿉니다.
 
+## 자동 검사
+
+- **RN app check:** `app-rn/`나 `server/`가 바뀌면 테스트와 Android 앱 조작 검사를 돌립니다.
+- **RN iPhone check:** macOS 머신이 부족해서 `main`에 반영될 때만 돌립니다. 다른 브랜치에서는 커밋 메시지에 `[ios]`를 넣으면 돌아갑니다. 머신을 배정받지 못해 취소되면 `retry-rn-ios.yml`이 최대 세 번 다시 돌립니다.
+
 ## 배포
 
 배포 전에 `app.config.ts`의 `buildNumber`와 `versionCode`를 올립니다.

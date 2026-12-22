@@ -1,0 +1,29 @@
+# GitHub cancels a macOS job that gets no runner within about 15 minutes. Start such a run again, up to 3 times.
+# Runs that really failed are left alone. GitHub only runs this file from the default branch.
+name: Retry iPhone check
+on:
+  workflow_run:
+    workflows: ['RN iPhone check']
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          for id in $(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[].id'); do
+            if gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+              gh run rerun "$RUN"
+              exit 0
+            fi
+          done
+          echo 'The job did get a runner; not retrying.'
