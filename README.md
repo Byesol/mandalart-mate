@@ -19,6 +19,7 @@ GitHub 설치 파일은 이 비공개 저장소에 접근할 수 있는 계정�
 
 | 경로 | 내용 |
 |---|---|
+| `app-rn/` | React Native(Expo) 앱. 1.1.0부터 배포할 iPhone·Android 앱 ([안내](app-rn/README.md)) |
 | `web/` | 웹과 모바일에서 쓰는 목표판 화면 |
 | `server/` | 앱 메이트 API, 로그인 서버, 계정 삭제, 개인정보처리방침(`/privacy`)·지원(`/support`) 페이지 (Google Cloud Run, Firestore, Cloud Storage) |
 | `worker/` · `drizzle/` | 기존 비공개 웹의 메이트 API와 D1 마이그레이션 |

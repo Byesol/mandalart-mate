@@ -1,0 +1,68 @@
+# Maestro walk-through on a real build. Latin text only: Android's test keyboard cannot type Hangul.
+appId: io.github.byesol.mandalartmate
+---
+- launchApp: {clearState: true}
+- extendedWaitUntil: {visible: '중심 목표 추가', timeout: 60000}
+- takeScreenshot: 01-empty
+
+# Goals: centre, area, action
+- tapOn: '중심 목표 추가'
+- assertVisible: '중심 목표 편집'
+- inputText: 'My best year'
+- takeScreenshot: 02-editor-keyboard
+- tapOn: '저장'
+- assertVisible: '중심 목표 · My best year'
+- tapOn: {text: '영역 목표 추가', index: 0}
+- inputText: 'Health'
+- tapOn: '저장'
+- tapOn: {text: 'Health 실행 목표 추가', index: 0}
+- inputText: 'Run 5km'
+- tapOn: '저장'
+- assertVisible: 'Health 실행 목표 · Run 5km'
+
+# Tap completes, long press edits, tapping outside closes
+- tapOn: 'Health 실행 목표 · Run 5km'
+- assertVisible: 'Health 실행 목표 · Run 5km · 완료'
+- longPressOn: 'Health 실행 목표 · Run 5km · 완료'
+- assertVisible: '실행 목표 편집'
+- tapOn: {point: '50%,8%'}
+- assertNotVisible: '실행 목표 편집'
+- takeScreenshot: 03-home
+
+# Other tabs
+- tapOn: '목표 영역'
+- takeScreenshot: 04-areas
+- tapOn: '메이트'
+- assertVisible: 'Apple로 로그인'
+- takeScreenshot: 05-login
+- tapOn: '설정'
+- assertVisible: '개인정보처리방침'
+- takeScreenshot: 06-settings
+- tapOn: {text: '닫기', index: 1}
+
+# The picture is drawn and handed over
+- tapOn: '홈'
+- tapOn: '이미지 저장'
+- tapOn: '고른 목표를 이미지로 저장'
+- tapOn: '전체 선택'
+- tapOn: '이미지 만들기'
+- extendedWaitUntil: {visible: '이미지 미리보기', timeout: 15000}
+- takeScreenshot: 07-image
+
+# Goals survive a restart
+- launchApp: {stopApp: true}
+- extendedWaitUntil: {visible: 'Health 실행 목표 · Run 5km · 완료', timeout: 30000}
+
+# System share sheet for the full board
+- tapOn: '이미지 저장'
+- tapOn: '9×9 전체판 저장'
+- waitForAnimationToEnd: {timeout: 6000}
+- takeScreenshot: 08-share
+
+# Opens the login server in the system browser; no account is used
+- launchApp: {stopApp: true}
+- extendedWaitUntil: {visible: '메이트', timeout: 30000}
+- tapOn: '메이트'
+- tapOn: 'Google로 계속하기'
+- waitForAnimationToEnd: {timeout: 8000}
+- takeScreenshot: 09-login-browser
