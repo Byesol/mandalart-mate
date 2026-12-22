@@ -24,6 +24,8 @@ const config: ExpoConfig = {
     supportsTablet: false,
     config: {usesNonExemptEncryption: false},
     infoPlist: {
+      // The sign-in prompt shows this name
+      CFBundleName: '만다라트 메이트',
       CFBundleDevelopmentRegion: 'ko',
       CFBundleLocalizations: ['ko'],
       NSPhotoLibraryAddUsageDescription: '저장할 만다라트 이미지를 사진 보관함에 추가할 수 있어요.'
