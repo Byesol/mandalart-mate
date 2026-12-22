@@ -55,6 +55,8 @@ jobs:
           keytool -genkeypair -keystore "$MANDALART_UPLOAD_STORE_FILE" -storepass ci-only-password -alias upload \
             -keyalg RSA -keysize 2048 -validity 30 -dname CN=ci
           cd android
+          # Plugin downloads fail now and then
+          for try in 1 2 3; do ./gradlew help -q --no-daemon && break; sleep 20; done
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain
           mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk ../out/
       - uses: actions/cache/save@v4
@@ -91,12 +93,12 @@ jobs:
 
   ios:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache/restore@v4
         id: built
-        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
+        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-adhoc-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
       - uses: actions/setup-node@v5
         with: {node-version: 24, cache: npm, cache-dependency-path: app-rn/package-lock.json}
       - run: npm ci
@@ -105,23 +107,25 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
       - run: pod install --project-directory=ios
         if: steps.built.outputs.cache-hit != 'true'
+      # Signed ad hoc: without any signature the simulator refuses the keychain, and sign-in needs it.
+      - name: Build for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet build
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-adhoc-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Pick and boot a simulator
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")][-1])')
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
-      - name: Build for the simulator
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Release -sdk iphonesimulator \
-            -destination "id=$SIMULATOR" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
-      - uses: actions/cache/save@v4
-        if: steps.built.outputs.cache-hit != 'true'
-        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
-      - name: Install Maestro
-        run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Walk through the app
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'

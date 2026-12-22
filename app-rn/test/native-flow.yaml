@@ -52,7 +52,9 @@ appId: io.github.byesol.mandalartmate
 - takeScreenshot: 07-image
 
 - tapOn: '저장·공유'
-- waitForAnimationToEnd: {timeout: 6000}
+# The system sheet covers the app
+- extendedWaitUntil: {notVisible: '이미지 미리보기', timeout: 15000}
+- waitForAnimationToEnd: {timeout: 4000}
 - takeScreenshot: 08-share
 
 # Opens the login server in the system browser; no account is used
@@ -62,3 +64,9 @@ appId: io.github.byesol.mandalartmate
 - tapOn: 'Google로 계속하기'
 - waitForAnimationToEnd: {timeout: 8000}
 - takeScreenshot: 09-login-browser
+- assertNotVisible: '로그인 화면을 열지 못했어요.*'
+# iOS asks before opening the page
+- tapOn: {text: '계속|Continue', optional: true}
+- waitForAnimationToEnd: {timeout: 12000}
+- takeScreenshot: 10-login-page
+- assertNotVisible: '로그인 화면을 열지 못했어요.*'
