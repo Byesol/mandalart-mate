@@ -80,6 +80,8 @@ jobs:
           disable-animations: false
           working-directory: app-rn/out
           script: |
+            # The emulator's own launcher sometimes hangs, and its dialog would cover the app
+            adb shell settings put global hide_error_dialogs 1
             adb install app-release.apk
             maestro test ../test/native-flow.yaml || (adb logcat -d -t 400 > logcat.txt; adb exec-out screencap -p > failed.png; exit 1)
       - name: Print small screenshots into the log
