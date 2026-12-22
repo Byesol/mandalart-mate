@@ -1,6 +1,8 @@
 name: iPhone TestFlight upload
 on:
   workflow_dispatch:
+  push:
+    tags: ['testflight-*']
 
 permissions:
   contents: read

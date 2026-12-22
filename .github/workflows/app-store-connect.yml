@@ -15,6 +15,9 @@ on:
         description: Build number for "update"
         required: false
         default: '14'
+  push:
+    # asc-<task>-<anything>, e.g. asc-release-1 or asc-update-1.0.1-14 (version and build come from the tag)
+    tags: ['asc-*']
 
 permissions:
   contents: read
@@ -32,13 +35,23 @@ jobs:
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-      - name: Run ${{ inputs.task }}
+      - name: Run task
         env:
           ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          VERSION: ${{ inputs.version }}
-          BUILD: ${{ inputs.build }}
-        run: node tools/asc/${{ inputs.task }}.mjs
+          INPUT_TASK: ${{ inputs.task }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD: ${{ inputs.build }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TASK="$INPUT_TASK"; VERSION="${INPUT_VERSION:-1.0.1}"; BUILD="${INPUT_BUILD:-14}"
+          if [ "$REF_TYPE" = tag ]; then
+            IFS=- read -r _ TASK A B <<< "$REF_NAME"
+            if [ "$TASK" = update ]; then VERSION="$A"; BUILD="$B"; fi
+          fi
+          case "$TASK" in status|release|update) ;; *) echo "unknown task $TASK"; exit 1;; esac
+          VERSION="$VERSION" BUILD="$BUILD" node "tools/asc/$TASK.mjs"
       - if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
