@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     tags: ['testflight-*']
+    # pushing any commit to this branch builds and uploads to TestFlight
+    branches: [release-build]
 
 permissions:
   contents: read

@@ -18,6 +18,8 @@ on:
   push:
     # asc-<task>-<anything>, e.g. asc-release-1 or asc-update-1.0.1-14 (version and build come from the tag)
     tags: ['asc-*']
+    # pushing to this branch runs the task written in tools/asc/task (e.g. "release" or "update 1.0.1 14")
+    branches: [release-tasks]
 
 permissions:
   contents: read
@@ -49,6 +51,9 @@ jobs:
           TASK="$INPUT_TASK"; VERSION="${INPUT_VERSION:-1.0.1}"; BUILD="${INPUT_BUILD:-14}"
           if [ "$REF_TYPE" = tag ]; then
             IFS=- read -r _ TASK A B <<< "$REF_NAME"
+            if [ "$TASK" = update ]; then VERSION="$A"; BUILD="$B"; fi
+          elif [ "$REF_NAME" = release-tasks ]; then
+            read -r TASK A B < tools/asc/task
             if [ "$TASK" = update ]; then VERSION="$A"; BUILD="$B"; fi
           fi
           case "$TASK" in status|release|update) ;; *) echo "unknown task $TASK"; exit 1;; esac
