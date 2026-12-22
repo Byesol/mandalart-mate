@@ -52,7 +52,7 @@
   let savePending = false;
   const completedShort = new Intl.DateTimeFormat('ko-KR', {month: 'long', day: 'numeric'});
   const localKey = 'mandalart-mate-board-v1';
-  const appVersion = '1.0.0';
+  const appVersion = '1.0.1';
   const siteUrl = 'https://mates-api-194408282768.asia-northeast3.run.app';
   const contactEmail = 'bsj5967@gmail.com';
 

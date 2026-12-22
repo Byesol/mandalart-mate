@@ -1,0 +1,44 @@
+name: App Store Connect task
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Script in tools/asc to run
+        required: true
+        type: choice
+        options: [status, release, update]
+      version:
+        description: Version string for "update"
+        required: false
+        default: '1.0.1'
+      build:
+        description: Build number for "update"
+        required: false
+        default: '14'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Write the App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Run ${{ inputs.task }}
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+        run: node tools/asc/${{ inputs.task }}.mjs
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
