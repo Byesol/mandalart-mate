@@ -7,7 +7,7 @@ appId: io.github.byesol.mandalartmate
 
 # Goals: centre, area, action
 - tapOn: '중심 목표 추가'
-- assertVisible: '중심 목표 편집'
+- assertVisible: '완료했어요'
 - inputText: 'My best year'
 - takeScreenshot: 02-editor-keyboard
 - tapOn: '저장'
@@ -38,10 +38,12 @@ appId: io.github.byesol.mandalartmate
 - tapOn: '설정'
 - assertVisible: '개인정보처리방침'
 - takeScreenshot: 06-settings
-- tapOn: {text: '닫기', index: 1}
 
-# The picture is drawn and handed over
-- tapOn: '홈'
+# Goals survive a restart
+- launchApp: {stopApp: true}
+- extendedWaitUntil: {visible: 'Health 실행 목표 · Run 5km · 완료', timeout: 30000}
+
+# The picture is drawn, then handed to the system share sheet
 - tapOn: '이미지 저장'
 - tapOn: '고른 목표를 이미지로 저장'
 - tapOn: '전체 선택'
@@ -49,13 +51,7 @@ appId: io.github.byesol.mandalartmate
 - extendedWaitUntil: {visible: '이미지 미리보기', timeout: 15000}
 - takeScreenshot: 07-image
 
-# Goals survive a restart
-- launchApp: {stopApp: true}
-- extendedWaitUntil: {visible: 'Health 실행 목표 · Run 5km · 완료', timeout: 30000}
-
-# System share sheet for the full board
-- tapOn: '이미지 저장'
-- tapOn: '9×9 전체판 저장'
+- tapOn: '저장·공유'
 - waitForAnimationToEnd: {timeout: 6000}
 - takeScreenshot: 08-share
 
