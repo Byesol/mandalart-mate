@@ -5,7 +5,7 @@
 
 ## 새 세션에 붙여 넣을 첫 요청 (예시)
 
-> 이 문서(`docs/RN-MIGRATION-HANDOFF.ko.md`)와 GitHub 저장소 Byesol/mandalart-mate를 읽고, 만다라트 메이트를 React Native(Expo)로 옮겨줘. 서버와 데이터 형식은 그대로 쓰고, 기존 사용자의 기기 데이터가 사라지지 않게 해줘. 한국어로 답해줘.
+> 이 문서(`docs/RN-MIGRATION-HANDOFF.ko.md`)와 GitHub 저장소 Byesol/mandalart-mate를 읽고, 만다라트 메이트를 React Native(Expo)로 옮겨줘. 서버와 데이터 형식은 그대로 써줘. 한국어로 답해줘.
 
 ---
 
@@ -147,7 +147,7 @@
   - `mandalart-mate-cloud-v1` = 클라우드 동기화 메타 `{uid, rev, dirty, seq, editedAt, syncedAt, photos:[업로드한 사진 해시]}`
   - `mandalart-mate-pending-social` 계열 = 메이트 공개 동기화 대기 큐
   - `mandalart-mate-alerts-seen-<uid>` = 좋아요 배지 마지막 확인 시각
-- iOS에서 이 데이터는 **WKWebView 저장소(capacitor://localhost)** 안에 있다 → RN 앱은 직접 못 읽는다(9장 참고).
+- iOS에서 이 데이터는 **WKWebView 저장소(capacitor://localhost)** 안에 있어 RN 앱은 직접 못 읽는다. **아직 실사용자가 없으므로 기기 데이터 이전은 하지 않는다**(9.2 참고).
 
 ### 5.3 메이트 공개 목표(post) ID
 - 공개 ID = `(board.key ? board.key + '/' : '') + 목표ID`. 예: 첫 판 `0:3`, 두 번째 판 `abcd1234/0:3`.
@@ -256,11 +256,9 @@
 
 ### 9.2 반드시 지킬 것
 1. **같은 번들 ID/패키지·같은 팀·같은 Android 업로드 키**로 빌드해 기존 앱의 "업데이트"로 나가게 한다. 버전 1.1.0+, 빌드 16+.
-2. **기존 사용자 기기 데이터 이전(가장 중요)**: 현재 데이터는 WKWebView/WebView의 IndexedDB에 있어 RN이 직접 못 읽는다. 권장 순서:
-   - (a) RN 출시 **전에** Capacitor 앱 마지막 업데이트(1.0.x)를 낸다. 저장할 때마다 `collection` JSON을 `@capacitor/filesystem`의 `Directory.Data`(iOS Documents, Android files dir)에 `mandalart/collection.json`으로 함께 저장하게 한다. 그리고 이 업데이트가 충분히 퍼질 시간을 둔다.
-   - (b) RN 앱 첫 실행 때 `FileSystem.documentDirectory + 'mandalart/collection.json'`이 있으면 가져와 RN 저장소로 옮긴다(`version: 2` 형식 그대로).
-   - (c) 로그인 사용자는 클라우드 백업(`/api/mates/backup`)에서도 복구된다. 첫 로그인 충돌 처리 규칙(5.2·6.3)을 유지한다.
-   - (d) 로컬 전용 사용자가 (a)를 거치지 않고 바로 RN으로 업데이트하면 데이터를 잃는다. 그래서 (a)는 필수이고, 출시 전 "로그인하면 백업돼요" 안내도 고려한다.
+2. **기기 데이터 이전은 하지 않는다(사용자 결정, 2026-12-22)**: 아직 실사용자가 없어서, 로그인하지 않은 사용자의 기기 목표판(Capacitor 웹뷰 IndexedDB)을 RN으로 옮기는 작업은 필요 없다. 별도의 Capacitor 데이터 내보내기 업데이트도 내지 않는다.
+   - 개발자 본인의 목표판은 **클라우드 백업**으로 옮긴다. RN 전환 전에 현재 앱에서 로그인해 두면(설정 → 클라우드 저장 "저장됨" 확인), RN 앱에서 같은 계정으로 로그인했을 때 `/api/mates/backup`에서 그대로 불러온다.
+   - 그래서 RN 앱도 클라우드 백업 형식(`collection` version 2, `cloud:<hash>` 사진)과 첫 로그인 충돌 처리 규칙(5.2·6.3)은 그대로 지원해야 한다.
 3. 목표 ID, 공개 ID(`key/0:3`), 스냅샷 필드, 좋아요 값(`heart`), 백업 형식(`cloud:<hash>`)을 바꾸지 않는다. 바꿔야 하면 서버를 먼저 하위 호환으로 고친다.
 4. 스토어 심사 필수 요소 유지: Sign in with Apple(Google 로그인과 함께 제공 시 필수), 앱 내 계정 삭제, 신고·차단·약관 동의(가이드라인 1.2), 개인정보처리방침·약관·계정 삭제 링크, 로그인 없이 핵심 기능 사용, 한국어 로케일, 권한 문구, 암호화 수출 규정 false.
 5. 딥링크 스킴 `io.github.byesol.mandalartmate`(로그인 콜백) 유지.
@@ -272,7 +270,7 @@
 3. 홈 9×9 → 편집 시트(사진 포함) → 목표 영역 체크리스트 → 완료 기록 → 여러 목표판.
 4. 로그인(서버 브로커 흐름) → 클라우드 동기화 → 메이트(카드, 상세, 좋아요, 공개 설정, 신고·차단, 초대).
 5. 설정, 이미지 저장, 계정 삭제.
-6. Capacitor 마지막 업데이트(데이터 파일 내보내기) 먼저 출시.
+6. (기기 데이터 이전 단계 없음. 실사용자가 없음)
 7. RN: EAS Build → TestFlight 내부 → 외부 테스터 → App Store 단계적 출시(phased release). Android는 Play 계정이 준비되면 내부 → 비공개(12명·14일) → 프로덕션.
 8. 웹(같은 코드로 유지하고 싶다면 Expo Web 검토, 아니면 기존 web/를 그대로 둠).
 
