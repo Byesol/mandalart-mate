@@ -2,6 +2,8 @@
 appId: io.github.byesol.mandalartmate
 ---
 - launchApp: {clearState: true}
+# The Android emulator's own launcher sometimes hangs and its dialog covers the app
+- tapOn: {text: 'Close app', optional: true}
 - extendedWaitUntil: {visible: '중심 목표 추가', timeout: 60000}
 - takeScreenshot: 01-empty
 
