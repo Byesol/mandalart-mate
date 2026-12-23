@@ -25,7 +25,7 @@ const privacy = page('개인정보처리방침', `
 <tr><td>메이트가 보낸 응원, 사용자가 접수한 신고 내용, 차단 관계</td><td>응원 표시, 부적절한 콘텐츠 처리와 이용 제한</td></tr></table>
 <p>이름, 이메일, 전화번호, 위치, 연락처, 광고 식별자는 수집하지 않습니다. 로그인 과정에서 로그인 공급자의 인증 결과만 사용하며 비밀번호는 받지 않습니다.</p>
 <h2>3. 처리 위탁과 보관 위치</h2>
-<p>메이트 서버와 데이터 저장은 Google LLC의 Google Cloud(Cloud Run, Firestore, Cloud Storage, Firebase Authentication)를 이용하며, 데이터는 서울 리전(asia-northeast3)에 저장됩니다. 로그인은 Google과 Apple의 인증 서비스를 이용합니다. 이 밖에 제3자에게 제공하거나 판매하지 않습니다.</p>
+<p>메이트 서버와 데이터 저장은 Google LLC의 Google Cloud(Cloud Run, Firestore, Cloud Storage, Firebase Authentication)를 이용하며, 데이터는 서울 리전(asia-northeast3)에 저장됩니다. 로그인은 Google과 Apple의 인증 서비스를 이용합니다. 앱 업데이트 파일은 Expo(650 Industries, Inc., 미국)의 서버에서 내려받으며, 이때 기기 종류, 앱 버전, 업데이트용 임의 식별자와 접속 IP가 전달되지만 목표판과 계정 정보는 전달되지 않습니다. 이 밖에 제3자에게 제공하거나 판매하지 않습니다.</p>
 <h2>4. 이용자의 권리와 삭제 방법</h2>
 <p>앱 오른쪽 위 <b>설정 → 계정 삭제</b>(또는 메이트 탭 아래 <b>계정 삭제</b>)를 누르면 위 2번의 정보(서버의 목표판과 사진 포함)가 즉시 삭제되고, Apple로 로그인한 경우 Apple 로그인 연결도 해제됩니다. 앱을 쓸 수 없는 경우 아래 연락처로 요청하면 지체 없이 삭제합니다.</p>
 <h2>5. 아동의 개인정보</h2>

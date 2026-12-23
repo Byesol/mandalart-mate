@@ -1,18 +1,20 @@
 import type {ExpoConfig} from 'expo/config';
 
-// EAS 프로젝트를 만들면(eas init) EAS_PROJECT_ID를 지정해 라이브 업데이트를 켠다.
-const projectId = process.env.EAS_PROJECT_ID;
+// 라이브 업데이트를 내려보내는 Expo 프로젝트(공개 값). 업데이트는 `production` 채널로 나간다.
+const projectId = '990e3931-6b50-42cc-8d03-9cf2dea48631';
 
 const camera = '목표에 첨부할 사진을 촬영할 수 있어요.';
 const photos = '앨범에서 목표에 넣을 사진을 고를 수 있어요.';
 
 const config: ExpoConfig = {
   name: '만다라트 메이트',
-  slug: 'mandalart-mate',
+  owner: 'mandalrat-mate',
+  slug: 'mandalart',
   scheme: 'io.github.byesol.mandalartmate',
   version: '1.2.0',
-  runtimeVersion: {policy: 'fingerprint'},
-  updates: projectId ? {url: 'https://u.expo.dev/' + projectId} : {enabled: false},
+  // 같은 앱 버전에만 업데이트가 간다. 네이티브 모듈·권한·아이콘을 바꾸면 반드시 version을 올린다.
+  runtimeVersion: {policy: 'appVersion'},
+  updates: {url: 'https://u.expo.dev/' + projectId, requestHeaders: {'expo-channel-name': 'production'}},
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
@@ -49,7 +51,7 @@ const config: ExpoConfig = {
     './plugins/withUploadSigning.js'
   ],
   experiments: {typedRoutes: false},
-  extra: projectId ? {eas: {projectId}} : {}
+  extra: {eas: {projectId}}
 };
 
 export default config;

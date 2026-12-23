@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: rn-ios-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[ios]') }}
+  cancel-in-progress: true
+
 jobs:
   try1:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[ios]')

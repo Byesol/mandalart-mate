@@ -50,4 +50,4 @@ npx expo prebuild --platform android --clean
 cd android && ./gradlew bundleRelease   # app/build/outputs/bundle/release/app-release.aab
 ```
 
-- **EAS Update(선택):** Expo 계정에서 `npx eas-cli init`으로 프로젝트를 만든 뒤 빌드와 업데이트에 `EAS_PROJECT_ID`를 지정합니다. 지정하지 않으면 실시간 업데이트는 꺼져 있습니다.
+- **라이브 업데이트:** `release-update-rn` 브랜치에 푸시하면 `rn-live-update.yml`이 화면·문구·버그 수정(JS와 이미지)을 `production` 채널로 보냅니다. 같은 `version`의 앱만 받고, 앱을 다시 켤 때 적용됩니다. 네이티브 모듈·권한·아이콘을 바꿨다면 `version`을 올려 스토어로 배포해야 합니다. GitHub Secret `EXPO_TOKEN`이 필요합니다.
