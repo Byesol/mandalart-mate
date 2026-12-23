@@ -5,71 +5,25 @@ name: RN iPhone check
 on:
   workflow_dispatch:
   push:
-    paths: ['app-rn/**', '!app-rn/**.md', '.github/workflows/rn-ios.yml']
+    paths: ['app-rn/**', '!app-rn/**.md', '.github/workflows/rn-ios*.yml']
 
+# GitHub gives up on a macOS job that finds no free Mac within about 15 minutes, so the run queues up to 4 times.
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: app-rn
-
-env:
-  MAESTRO_CLI_NO_ANALYTICS: '1'
-
 jobs:
-  ios:
+  try1:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[ios]')
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
-        id: built
-        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-adhoc-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
-      - uses: actions/setup-node@v5
-        with: {node-version: 24, cache: npm, cache-dependency-path: app-rn/package-lock.json}
-      - run: npm ci
-        if: steps.built.outputs.cache-hit != 'true'
-      - run: npx expo prebuild --platform ios --no-install
-        if: steps.built.outputs.cache-hit != 'true'
-      - run: pod install --project-directory=ios
-        if: steps.built.outputs.cache-hit != 'true'
-      # Signed ad hoc: without any signature the simulator refuses the keychain, and sign-in needs it.
-      - name: Build for the simulator
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet build
-      - uses: actions/cache/save@v4
-        if: steps.built.outputs.cache-hit != 'true'
-        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-adhoc-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
-      - name: Install Maestro
-        run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Pick and boot a simulator
-        run: |
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")][-1])')
-          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
-          xcrun simctl boot "$id"
-      - name: Walk through the app
-        env:
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
-        run: |
-          mkdir -p out && cd out
-          xcrun simctl bootstatus "$SIMULATOR"
-          xcrun simctl install "$SIMULATOR" ../build/Build/Products/Release-iphonesimulator/app.app
-          maestro --device "$SIMULATOR" test ../test/native-flow.yaml || {
-            xcrun simctl io "$SIMULATOR" screenshot failed.png
-            xcrun simctl spawn "$SIMULATOR" log show --last 5m --predicate 'process == "app"' > log.txt; exit 1; }
-      - name: Print small screenshots into the log
-        if: always()
-        run: |
-          find out ~/.maestro/tests -name '*.png' | while read -r f; do
-            sips -s format jpeg -s formatOptions 60 --resampleWidth 420 "$f" --out /tmp/s.jpg >/dev/null
-            echo "@@IMG $(basename "$f" .png | tr -c 'A-Za-z0-9\n-' _) $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: rn-ios, path: 'app-rn/out'}
+    uses: ./.github/workflows/rn-ios-run.yml
+  try2:
+    needs: try1
+    if: always() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true'
+    uses: ./.github/workflows/rn-ios-run.yml
+  try3:
+    needs: try2
+    if: always() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true'
+    uses: ./.github/workflows/rn-ios-run.yml
+  try4:
+    needs: try3
+    if: always() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true'
+    uses: ./.github/workflows/rn-ios-run.yml
