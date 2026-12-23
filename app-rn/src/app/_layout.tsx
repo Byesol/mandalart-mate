@@ -4,6 +4,7 @@ import {useFonts} from 'expo-font';
 import {Stack} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import {StatusBar} from 'expo-status-bar';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {KeyboardProvider} from 'react-native-keyboard-controller';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {loadBoards, useBoards} from '../lib/boards.ts';
@@ -41,7 +42,7 @@ export default function RootLayout() {
   useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);
   if (!ready) return null;
   return (
-    <SafeAreaProvider>
+    <GestureHandlerRootView style={{flex: 1}}><SafeAreaProvider>
       <KeyboardProvider>
         <StatusBar style="light" />
         <View style={{flex: 1, backgroundColor: color.bg}}>
@@ -51,6 +52,6 @@ export default function RootLayout() {
           <ToastHost />
         </View>
       </KeyboardProvider>
-    </SafeAreaProvider>
+    </SafeAreaProvider></GestureHandlerRootView>
   );
 }

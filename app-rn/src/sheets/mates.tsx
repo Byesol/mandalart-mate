@@ -1,18 +1,15 @@
 import {useEffect, useState} from 'react';
 import {Image, Pressable, Share, StyleSheet, View} from 'react-native';
-import * as Clipboard from 'expo-clipboard';
-import {useBoards} from '../lib/boards.ts';
-import {demoCode} from '../lib/config.ts';
-import {mateAction, matePhoto, shareGoals, toggleLike, useMates} from '../lib/mates.ts';
+import {demoName} from '../lib/config.ts';
+import {mateAction, matePhoto, toggleLike, useMates} from '../lib/mates.ts';
 import * as M from '../lib/model.ts';
-import {cleanCode, ownEntries} from '../lib/social.ts';
-import type {Friend, Post} from '../lib/social.ts';
+import {handleRule, validHandle} from '../lib/social.ts';
+import type {Post} from '../lib/social.ts';
 import {Icon} from '../ui/icon';
 import {Button, CheckLine, ErrorText, Note, T, TextLink} from '../ui/kit';
 import {Sheet, sheet} from '../ui/sheet';
 import {color} from '../ui/theme';
 import {toast} from '../ui/toast';
-import {openConfirm} from './confirm';
 import {Input} from './goal-editor';
 
 // Runs a server change from a sheet: locks it, shows the error in place, closes on success.
@@ -40,106 +37,58 @@ function useSubmit() {
 export const openInvite = () => sheet.open(<Invite />);
 function Invite() {
   const {data} = useMates();
-  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
   const {busy, error, setError, submit} = useSubmit();
-  const mine = data?.profile.code ?? '';
+  const mine = data?.profile.name ?? '';
   function send() {
-    const value = cleanCode(code);
-    if (!/^[A-F0-9]{14}$/.test(value)) return setError('14자리 메이트 코드를 확인해 주세요.');
-    void submit(() => mateAction('request', {code: value}), value === demoCode ? '데모 메이트와 연결했어요.' : '메이트 요청을 보냈어요.');
+    const value = name.trim().replace(/^@/, '');
+    if (!validHandle(value)) return setError('메이트 아이디를 확인해 주세요.');
+    void submit(() => mateAction('request', {handle: value}), value === demoName ? '데모 메이트와 연결했어요.' : '메이트 요청을 보냈어요.');
   }
   return (
-    <Sheet title="메이트 추가" subtitle="친구에게 내 코드를 보내거나 받은 코드를 입력하세요.">
-      <View style={styles.codeBox}>
-        <T size={12.8} c={color.muted}>내 코드</T>
-        <T size={17} w={700} tight={-0.05} selectable>{mine}</T>
-        <View style={{flexDirection: 'row', gap: 8, marginTop: 6}}>
-          <Button label="복사" style={{flex: 1}} onPress={() => Clipboard.setStringAsync(mine).then(() => toast('메이트 코드를 복사했어요.'))} />
-          <Button label="공유" icon="share" style={{flex: 1}} onPress={() => {
-            Share.share({message: '만다라트 메이트에서 나를 메이트로 추가해 줘! 내 코드: ' + mine}).catch(() => toast('공유하지 못했어요.'));
-          }} />
-        </View>
-      </View>
-      <T size={14} w={700} style={{marginBottom: 7}}>친구 코드</T>
-      <Input value={code} onChangeText={setCode} label="친구 코드" placeholder="14자리 코드" maxLength={30} capitalize onSubmit={send} />
+    <Sheet title="메이트 추가" subtitle="친구의 아이디를 입력하면 요청이 가고, 친구가 수락하면 연결돼요.">
+      <Input value={name} onChangeText={setName} label="친구 아이디" placeholder="친구 아이디" maxLength={16} autoFocus onSubmit={send} />
       <ErrorText>{error}</ErrorText>
-      <Button kind="primary" label="연결 요청 보내기" disabled={busy || !code.trim()} onPress={send} style={{marginTop: 10}} />
-      <View style={{flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6}}>
-        <T size={13} c={color.muted}>체험용 데모 메이트 코드</T>
-        <TextLink label={demoCode} size={13} c={color.accent} onPress={() => setCode(demoCode)} />
+      <Button kind="primary" label="연결 요청 보내기" disabled={busy || !name.trim()} onPress={send} style={{marginTop: 10}} />
+      <View style={styles.links}>
+        <T size={13.5} c={color.muted}>내 아이디 <T size={13.5} w={700} selectable>{mine}</T></T>
+        <TextLink label="친구에게 알려주기" size={13.5} c={color.accent} onPress={() => {
+          Share.share({message: '만다라트 메이트에서 나를 메이트로 추가해 줘! 내 아이디: ' + mine}).catch(() => toast('공유하지 못했어요.'));
+        }} />
+      </View>
+      <View style={styles.links}>
+        <T size={13.5} c={color.muted}>먼저 체험해 보려면</T>
+        <TextLink label={demoName} size={13.5} c={color.accent} onPress={() => setName(demoName)} />
       </View>
     </Sheet>
   );
 }
 
-export const openName = (name: string) => sheet.open(<Name name={name} />);
-function Name({name}: {name: string}) {
-  const [value, setValue] = useState(name);
-  const {busy, error, submit} = useSubmit();
-  const save = () => { if (value.trim()) void submit(() => mateAction('profile', {name: value.trim()}), '이름을 바꿨어요.'); };
+type Profile = {name: string; handle: boolean};
+export const openHandle = (profile: Profile) => sheet.open(
+  <Sheet title={profile.handle ? '아이디 수정' : '아이디를 정해 주세요'}><HandleForm profile={profile} autoFocus /></Sheet>
+);
+export function HandleForm({profile, autoFocus}: {profile: Profile; autoFocus?: boolean}) {
+  // Names given by the server ("메이트 1A2B") are not valid ids, so they are not suggested.
+  const [value, setValue] = useState(validHandle(profile.name) ? profile.name : '');
+  const {busy, error, setError, submit} = useSubmit();
+  function save() {
+    if (!validHandle(value)) return setError(`아이디는 ${handleRule}까지 쓸 수 있어요.`);
+    void submit(() => mateAction('handle', {name: value.trim()}), profile.handle ? '아이디를 바꿨어요.' : '아이디를 정했어요.');
+  }
   return (
-    <Sheet title="이름 수정" subtitle="메이트에게 보이는 이름이에요.">
-      <Input value={value} onChangeText={setValue} label="메이트에게 보이는 이름" maxLength={20} autoFocus onSubmit={save} />
+    <>
+      <Note style={{marginBottom: 10}}>메이트에게 보이는 이름이자, 친구가 나를 찾는 하나뿐인 아이디예요. {handleRule}.</Note>
+      <Input value={value} onChangeText={setValue} label="내 아이디" placeholder="아이디" maxLength={15} autoFocus={autoFocus} onSubmit={save} />
       <ErrorText>{error}</ErrorText>
       <Button kind="primary" label="저장" disabled={busy || !value.trim()} onPress={save} style={{marginTop: 10}} />
-    </Sheet>
-  );
-}
-
-export function openSharing(friends: Friend[], code?: string) {
-  const friend = friends.find(item => item.code === code) ?? (friends.length === 1 ? friends[0] : null);
-  if (friend) return sheet.open(<Sharing friend={friend} />);
-  sheet.open(
-    <Sheet title="누구에게 공개할까요?">
-      {friends.map(item => <Button key={item.code} left label={item.name} onPress={() => sheet.open(<Sharing friend={item} />)} style={{marginBottom: 8}} />)}
-    </Sheet>
-  );
-}
-
-function Sharing({friend}: {friend: Friend}) {
-  const {data} = useMates();
-  const {boards} = useBoards();
-  const selected = data?.selected.filter(item => item.code === friend.code) ?? [];
-  const entries = ownEntries(boards);
-  const [chosen, setChosen] = useState(() => new Set(selected.map(item => item.id)));
-  const [photos, setPhotos] = useState(selected.some(item => item.allowPhoto));
-  const {busy, error, submit} = useSubmit();
-  const all = entries.length > 0 && entries.every(entry => chosen.has(entry.fullId));
-
-  function toggle(id: string, on: boolean) {
-    const next = new Set(chosen);
-    if (on) next.add(id); else next.delete(id);
-    setChosen(next);
-  }
-  return (
-    <Sheet title={friend.name + '에게 공개'} subtitle="체크한 목표만 이 메이트에게 보여요." footer={<>
-      <Button label="연결 해제" kind="danger" disabled={busy} style={{marginRight: 'auto'}} onPress={() => openConfirm({
-        title: '메이트 연결 해제', copy: '연결을 끊으면 서로 공개한 목표와 사진이 소식에서 사라져요.', label: '연결 해제',
-        run: () => mateAction('remove', {code: friend.code}), done: '메이트 연결을 해제했어요.', back: () => sheet.open(<Sharing friend={friend} />)
-      })} />
-      <Button label="저장" kind="primary" disabled={busy} onPress={() => submit(() => shareGoals(friend.code, chosen, photos), '메이트 공개 설정을 저장했어요.')} />
-    </>}>
-      {!entries.length ? <Note>목표판에 목표를 만든 뒤 공개할 수 있어요.</Note> : <>
-        <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-          <T size={13.5} c={color.muted}>{entries.filter(entry => chosen.has(entry.fullId)).length}개 선택</T>
-          <TextLink label={all ? '전체 해제' : '전체 선택'} c={color.accent} onPress={() => setChosen(new Set(all ? [] : entries.map(entry => entry.fullId)))} />
+      {!profile.handle && (
+        <View style={styles.notice}>
+          <Icon name="eye" size={18} color={color.accent} />
+          <T size={13.5} style={{flex: 1, lineHeight: 21}}>아이디를 정하면 연결된 모든 메이트에게 내 목표와 사진이 기본으로 공개돼요. 목표판이나 칸마다 언제든 숨길 수 있어요.</T>
         </View>
-        {boards.map((board, index) => {
-          const items = entries.filter(entry => entry.board === board);
-          return items.length ? (
-            <View key={board.key}>
-              {boards.length > 1 && <T size={14} w={800} accessibilityRole="header" style={{marginTop: 12, marginBottom: 6}}>{M.boardName(board, index)}</T>}
-              <View style={styles.list}>
-                {items.map((entry, position) => <CheckLine key={entry.fullId} checked={chosen.has(entry.fullId)} onChange={on => toggle(entry.fullId, on)}
-                  label={M.goalTitle(entry.goal)} detail={M.entryLabel(board, entry)} style={position ? styles.divided : undefined} />)}
-              </View>
-            </View>
-          ) : null;
-        })}
-        <CheckLine checked={photos} onChange={setPhotos} label="선택한 목표의 사진도 공개" />
-      </>}
-      <ErrorText>{error}</ErrorText>
-    </Sheet>
+      )}
+    </>
   );
 }
 
@@ -215,7 +164,8 @@ function Report({post}: {post: Post}) {
 }
 
 const styles = StyleSheet.create({
-  codeBox: {gap: 3, padding: 12, borderWidth: 1, borderColor: color.line, borderRadius: 10, backgroundColor: color.bg, marginBottom: 16},
+  links: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4},
+  notice: {flexDirection: 'row', gap: 10, marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: '#282828'},
   list: {paddingHorizontal: 12, borderWidth: 1, borderColor: color.line, borderRadius: 10, backgroundColor: color.bg},
   divided: {borderTopWidth: 1, borderTopColor: color.line},
   like: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},

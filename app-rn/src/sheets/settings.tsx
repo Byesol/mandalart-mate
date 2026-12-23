@@ -44,7 +44,7 @@ export function LoginButtons() {
 function openDeleteAccount() {
   openConfirm({
     title: '계정 삭제',
-    copy: '계정을 삭제하면 클라우드에 저장된 목표판과 사진, 메이트 프로필, 메이트 연결, 공개한 목표, 받은 좋아요가 서버에서 모두 지워지고 되돌릴 수 없어요. 이 기기에 저장된 목표판은 그대로 남아요.',
+    copy: '계정을 삭제하면 클라우드에 저장된 목표판과 사진, 아이디, 메이트 연결, 받은 좋아요가 서버에서 모두 지워지고 되돌릴 수 없어요. 이 기기에 저장된 목표판은 그대로 남아요.',
     label: '삭제', run: deleteAccount, done: '계정을 삭제했어요.', back: openSettings
   });
 }

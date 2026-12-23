@@ -1,60 +1,34 @@
 // Pure helpers for goals shared between mates. Public ids look like "0:3" or "abcd1234/0:3" (board key first).
 import * as M from './model.ts';
-import type {Board, Entry} from './model.ts';
+import type {Board} from './model.ts';
 
-export type Snapshot = {id: string; title: string; area: string; board: string; tint: number; doneAt: string | null; hasPhoto: boolean};
-export type Friend = {code: string; name: string; status: 'accepted' | 'pending'; outgoing: 0 | 1; createdAt: string | null; acceptedAt: string | null};
+export type Friend = {code: string; name: string; status: 'accepted' | 'pending'; outgoing: 0 | 1; createdAt: string | null; acceptedAt: string | null;
+  boards?: {key: string; title: string; theme: string}[]}; // missing when that mate still uses a version before 1.2
 export type Post = {code: string; name: string; id: string; title: string; area: string; board: string | null; tint: number;
   doneAt: string | null; updatedAt: string; hasPhoto: 0 | 1; cheer: string | null};
 export type Received = {code: string; name: string; id: string; title: string; cheer: string; cheerAt: string | null};
-export type MateState = {profile: {code: string; name: string}; connections: Friend[];
-  selected: {code: string; id: string; allowPhoto: 0 | 1}[]; posts: Post[]; received: Received[]};
-export type OwnEntry = Entry & {fullId: string; board: Board; boardTitle: string};
+export type MateState = {profile: {code: string; name: string; handle: boolean}; connections: Friend[]; posts: Post[]; received: Received[]};
 
 export const keyOf = (id: string) => (id.includes('/') ? id.slice(0, id.indexOf('/')) : '');
 export const localId = (id: string) => (id.includes('/') ? id.slice(id.indexOf('/') + 1) : id);
-export const fullId = (board: Board, id: string) => (board.key ? board.key + '/' : '') + id;
 export const isAction = (id: string) => /^(?:[a-z0-9]{8}\/)?[0-7]:[0-7]$/.test(id);
 export const recency = (post: Post) => post.doneAt || post.updatedAt || '';
 export const byRecency = (a: Post, b: Post) => recency(b).localeCompare(recency(a));
 
-export function ownEntries(boards: Board[]): OwnEntry[] {
-  return boards.flatMap((board, index) => M.populatedGoals(board).map(entry =>
-    ({...entry, fullId: fullId(board, entry.id), board, boardTitle: M.boardName(board, index)})));
-}
-
-export function snapshot(entry: OwnEntry, allowPhoto: boolean): Snapshot {
-  const area = entry.kind === 'action' ? entry.board.goals[entry.groupIndex!].main.text || '실행 목표' :
-    entry.kind === 'core' ? '중심 목표' : '영역 목표';
-  return {id: entry.fullId, title: M.goalTitle(entry.goal), area, board: entry.boardTitle, tint: M.tintOf(entry),
-    doneAt: entry.goal.doneAt, hasPhoto: allowPhoto && Boolean(entry.goal.photo)};
-}
-
-// Public ids whose shared copy may be out of date after a change (edited, removed, renamed area or board).
-export function changedIds(previous: Board[], next: Board[]): string[] {
-  const index = (boards: Board[]) => new Map(ownEntries(boards).map(entry => [entry.fullId, entry]));
-  const before = index(previous);
-  const after = index(next);
-  return [...new Set([...before.keys(), ...after.keys()])].filter(id => {
-    const old = before.get(id);
-    const current = after.get(id);
-    return !old || !current || old.goal.photo !== current.goal.photo ||
-      JSON.stringify(snapshot(old, true)) !== JSON.stringify(snapshot(current, true));
-  });
-}
-
-export function boardFromPosts(posts: Post[]): Board {
+export function boardFromPosts(posts: Post[], theme?: string): Board {
   let board = M.createBoard();
+  board.settings.theme = M.themeName(theme);
   for (const post of posts) board = M.withGoal(board, localId(post.id), {text: post.title, doneAt: post.doneAt || null, photo: null});
   return board;
 }
 
-// A mate's shared posts grouped into boards, the original board first.
-export function mateBoards(posts: Post[]) {
+// A mate's shared posts grouped into boards, in that mate's own order when known.
+export function mateBoards(posts: Post[], known: Friend['boards'] = []) {
+  const place = (key: string) => (known.length ? known.findIndex(board => board.key === key) : key ? 1 : 0);
   const byKey = new Map<string, Post[]>();
   for (const post of posts) byKey.set(keyOf(post.id), [...(byKey.get(keyOf(post.id)) ?? []), post]);
-  return [...byKey].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : 0)).map(([key, items]) => ({
-    key, posts: items,
+  return [...byKey].sort(([a], [b]) => place(a) - place(b)).map(([key, items]) => ({
+    key, posts: items, theme: known.find(board => board.key === key)?.theme,
     title: items.find(post => localId(post.id) === 'core')?.title || items.find(post => post.board)?.board || '목표판'
   }));
 }
@@ -70,4 +44,6 @@ export function unreadCount(data: MateState | null, seen: string) {
     data.received.filter(item => item.cheerAt && item.cheerAt > seen).length;
 }
 
-export const cleanCode = (value: string) => value.trim().replace(/^MT[- ]?/i, '').replace(/[\s-]/g, '').toUpperCase();
+// Same rule as server/mates.js. The nickname is the id mates search for.
+export const handleRule = '한글, 영문, 숫자, 밑줄(_)로 2~15자';
+export const validHandle = (value: string) => /^[가-힣A-Za-z0-9][가-힣A-Za-z0-9_]{1,14}$/.test(value.trim().normalize('NFC'));

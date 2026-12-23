@@ -18,7 +18,7 @@ test('every cell maps to the same goal id as the earlier app', () => {
   for (let block = 0; block < 9; block++) for (let position = 0; position < 9; position++) {
     assert.equal(M.boardCell(board, block, position).id, old.boardCell(board, block, position).id);
   }
-  assert.deepEqual({...M.createBoard(), key: undefined}, {...plain(old.createBoard()), key: undefined});
+  assert.deepEqual({...M.createBoard(), key: undefined, settings: undefined}, {...plain(old.createBoard()), key: undefined, settings: undefined});
   assert.deepEqual(M.palettes, plain(old.palettes));
 });
 
@@ -53,18 +53,35 @@ test('normalizeCollection repairs old boards and rejects broken ones', () => {
   assert.equal(M.normalizeCollection(null, () => 'x'), null);
 });
 
-test('shared ids, snapshots and change detection', () => {
-  let first = M.withGoal(M.withGoal(M.createBoard(), '1:main', goal('커리어')), '1:3', goal('포트폴리오'));
-  const second = M.withGoal(M.withGoal(M.createBoard('abcd1234'), 'core', goal('마라톤')), '0:0', goal('5km', null, 'data:image/jpeg;base64,AA=='));
-  const entries = S.ownEntries([first, second]);
-  assert.deepEqual(entries.map(entry => entry.fullId), ['1:main', '1:3', 'abcd1234/core', 'abcd1234/0:0']);
-  assert.deepEqual(S.snapshot(entries[1], true), {id: '1:3', title: '포트폴리오', area: '커리어', board: '목표판 1', tint: 1, doneAt: null, hasPhoto: false});
-  assert.deepEqual(S.snapshot(entries[3], true), {id: 'abcd1234/0:0', title: '5km', area: '실행 목표', board: '마라톤', tint: 0, doneAt: null, hasPhoto: true});
-  assert.equal(S.snapshot(entries[3], false).hasPhoto, false);
-  // Renaming an area also refreshes its action goals; deleting a board refreshes everything on it.
-  assert.deepEqual(S.changedIds([first, second], [M.withGoal(first, '1:main', goal('일')), second]), ['1:main', '1:3']);
-  assert.deepEqual(S.changedIds([first, second], [first]), ['abcd1234/core', 'abcd1234/0:0']);
-  assert.deepEqual(S.changedIds([first], [first]), []);
+test('swapping cells moves goals, areas with their actions, and hidden marks', () => {
+  let board = M.withGoal(M.withGoal(M.withGoal(M.createBoard(), '1:main', goal('커리어')), '1:3', goal('포트폴리오', null, 'photo')), '2:0', goal('독서'));
+  board = M.withHidden(board, '1:3', true);
+  const actions = M.swapGoals(board, '1:3', '2:0');
+  assert.deepEqual([actions.goals[1].actions[3].text, actions.goals[2].actions[0].photo], ['독서', 'photo']);
+  assert.deepEqual(actions.settings.hiddenGoals, ['2:0']);
+  const areas = M.swapGoals(board, '1:main', '7:main');
+  assert.deepEqual([areas.goals[7].main.text, areas.goals[7].actions[3].text, areas.goals[1].main.text], ['커리어', '포트폴리오', '']);
+  assert.deepEqual(areas.goals.map(group => group.block), M.groups);
+  assert.deepEqual(areas.settings.hiddenGoals, ['7:3']);
+  assert.deepEqual(M.swapGoals(areas, '7:main', '1:main'), board);
+  for (const [from, to] of [['core', '1:main'], ['1:main', '1:3'], ['1:3', '1:3'], ['1:3', 'core']]) assert.equal(M.swapGoals(board, from, to), board);
+});
+
+test('board settings: defaults for older boards, unknown values dropped', () => {
+  const [plainBoard, custom] = M.normalizeCollection({version: 2, active: 0, boards: [{...M.createBoard(), settings: undefined},
+    {...M.createBoard('abcd1234'), settings: {theme: 'constructor', hidden: true, hiddenGoals: ['0:1', '0:1', '9:9', 4]}}]}, () => 'x').boards;
+  assert.deepEqual(plainBoard.settings, {theme: 'pastel', hidden: false, hiddenGoals: []});
+  assert.deepEqual(custom.settings, {theme: 'pastel', hidden: true, hiddenGoals: ['0:1']});
+  for (const {palettes} of Object.values(M.themes)) assert.ok(palettes.length === 9 && palettes.flat().every(value => /^#[0-9a-f]{6}$/.test(value)));
+});
+
+test('mate boards follow the mate’s own order and theme', () => {
+  const post = (id, title, board) => ({id, title, board});
+  const posts = [post('core', '건강', '건강'), post('abcd1234/0:0', '5km', '마라톤')];
+  assert.deepEqual(S.mateBoards(posts).map(board => board.title), ['건강', '마라톤']);
+  const sorted = S.mateBoards(posts, [{key: 'abcd1234', title: '마라톤', theme: 'ocean'}, {key: '', title: '건강', theme: 'pastel'}]);
+  assert.deepEqual(sorted.map(board => [board.title, board.theme]), [['마라톤', 'ocean'], ['건강', 'pastel']]);
+  assert.equal(S.boardFromPosts(posts, 'ocean').settings.theme, 'ocean');
 });
 
 test('unread badge counts incoming requests and new likes', () => {
@@ -77,7 +94,7 @@ test('unread badge counts incoming requests and new likes', () => {
 test('text helpers', () => {
   assert.equal(M.objectParticle('주 3회 러닝'), '을');
   assert.equal(M.objectParticle('사이드 프로젝트 출시'), '를');
-  assert.equal(S.cleanCode(' mt-de30 de30-de30de '), 'DE30DE30DE30DE');
+  assert.deepEqual(['지윤', ' Run_King ', 'a', '두 단어', '_x'].map(S.validHandle), [true, true, false, false, false]);
   assert.equal(M.ago('2026-12-22T00:00:00Z', Date.parse('2026-12-22T03:00:00Z')), '3시간 전');
 });
 

@@ -47,6 +47,18 @@ export function IconButton({icon, label, onPress}: {icon: IconName; label: strin
   );
 }
 
+// One choice in a menu sheet: an icon on a soft square with its name below.
+export function Tile({icon, label, tint = color.ink, disabled, onPress}: {icon: IconName; label: string; tint?: string; disabled?: boolean; onPress: () => void}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled: Boolean(disabled)}} disabled={disabled} onPress={onPress}
+      style={({pressed}) => [styles.tile, (pressed || disabled) && {opacity: disabled ? 0.4 : 0.65}]}>
+      <Icon name={icon} size={21} color={tint} />
+      <T size={13} w={600} c={tint === color.danger ? tint : color.ink} numberOfLines={1}>{label}</T>
+    </Pressable>
+  );
+}
+export const Tiles = ({children}: {children: ReactNode}) => <View style={styles.tiles}>{children}</View>;
+
 export const Panel = ({children, style}: {children: ReactNode; style?: StyleProp<ViewStyle>}) => <View style={[styles.panel, style]}>{children}</View>;
 export const Note = ({children, style}: {children: ReactNode; style?: StyleProp<TextStyle>}) =>
   <T size={14} c={color.muted} style={[{lineHeight: 22}, style]}>{children}</T>;
@@ -94,6 +106,8 @@ const styles = StyleSheet.create({
   button: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 46, paddingHorizontal: 14, paddingVertical: 8,
     borderRadius: 11, borderWidth: 1, borderColor: '#353535', backgroundColor: color.raised},
   primary: {backgroundColor: color.accent, borderColor: color.accent},
+  tiles: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  tile: {flexGrow: 1, flexBasis: '30%', minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4, borderRadius: 14, backgroundColor: '#282828'},
   link: {flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40},
   iconButton: {width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: color.line, backgroundColor: color.raised,
     alignItems: 'center', justifyContent: 'center'},

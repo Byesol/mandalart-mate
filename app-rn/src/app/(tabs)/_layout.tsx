@@ -1,13 +1,17 @@
+import {useEffect} from 'react';
 import {Tabs, usePathname, useRouter} from 'expo-router';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {useUnread} from '../../lib/mates.ts';
-import {openImages} from '../../sheets/images';
+import {useMates, useUnread} from '../../lib/mates.ts';
+import {openHandle} from '../../sheets/mates';
 import {openSettings} from '../../sheets/settings';
 import {Icon} from '../../ui/icon';
 import type {IconName} from '../../ui/icon';
 import {IconButton, T} from '../../ui/kit';
+import {useSheetOpen} from '../../ui/sheet';
 import {color, maxWidth} from '../../ui/theme';
+import {cloudStatus} from '../../lib/cloud.ts';
+import {useStore} from '../../lib/store.ts';
 
 const tabs: {name: string; path: '/' | '/areas' | '/mates'; icon: IconName; label: string}[] = [
   {name: 'index', path: '/', icon: 'grid', label: '홈'},
@@ -18,6 +22,7 @@ const tabs: {name: string; path: '/' | '/areas' | '/mates'; icon: IconName; labe
 export default function TabsLayout() {
   return (
     <View style={{flex: 1, backgroundColor: color.bg}}>
+      <HandlePrompt />
       <TopBar />
       <Tabs tabBar={() => <TabBar />} screenOptions={{headerShown: false, sceneStyle: {backgroundColor: color.bg}}}>
         {tabs.map(tab => <Tabs.Screen key={tab.name} name={tab.name} />)}
@@ -26,9 +31,25 @@ export default function TabsLayout() {
   );
 }
 
+// Asks for an id once after signing in, when no other sheet (such as the cloud conflict question) is in the way.
+let asked = '';
+function HandlePrompt() {
+  const {data} = useMates();
+  const {running} = useStore(cloudStatus);
+  const open = useSheetOpen();
+  // The mates tab shows the same form in place.
+  const busy = usePathname().startsWith('/mates') || open;
+  const code = data && !data.profile.handle ? data.profile.code : '';
+  useEffect(() => {
+    if (!code || code === asked || running || busy) return;
+    asked = code;
+    openHandle(data!.profile);
+  }, [code, running, busy]);
+  return null;
+}
+
 function TopBar() {
   const insets = useSafeAreaInsets();
-  const mates = usePathname().startsWith('/mates');
   return (
     <View style={{paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: '#262626', backgroundColor: color.bg}}>
       <View style={styles.bar}>
@@ -37,7 +58,6 @@ function TopBar() {
           <View style={[styles.dot, {opacity: 0.58}]} /><View style={styles.dot} />
         </View>
         <T size={15.5} w={800} tight={0.045} style={{flex: 1}}>만다라트 메이트</T>
-        {!mates && <IconButton icon="download" label="이미지 저장" onPress={openImages} />}
         <IconButton icon="settings" label="설정" onPress={openSettings} />
       </View>
     </View>

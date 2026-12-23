@@ -1,10 +1,10 @@
 import {Image, Pressable, StyleSheet, View} from 'react-native';
 import {useRouter} from 'expo-router';
 import {useBoards} from '../../../lib/boards.ts';
-import {haptic} from '../../../lib/haptic.ts';
 import * as M from '../../../lib/model.ts';
 import type {Goal} from '../../../lib/model.ts';
 import {toggleGoal} from '../../../lib/toggle.ts';
+import {openCell} from '../../../sheets/cell-menu';
 import {openEditor} from '../../../sheets/goal-editor';
 import {BoardRail} from '../../../ui/board-rail';
 import {Icon} from '../../../ui/icon';
@@ -12,15 +12,14 @@ import {Progress, T, TextLink, Title} from '../../../ui/kit';
 import {Screen} from '../../../ui/screen';
 import {color, strike} from '../../../ui/theme';
 
-const hold = (id: string) => () => { haptic('medium'); openEditor(id); };
-
 export default function Areas() {
   const router = useRouter();
   const {boards, active} = useBoards();
   const board = boards[active];
   const {total, done, percent, completed} = M.progress(board);
+  const colors = M.colorsOf(board);
   const sections = board.goals.map((group, index) => ({
-    index, tile: M.palettes[group.block][0], label: M.groupLabel(board, index), slot: M.nextGroupSlot(board, index), named: M.filled(group.main),
+    index, tile: colors[group.block][0], label: M.groupLabel(board, index), slot: M.nextGroupSlot(board, index), named: M.filled(group.main),
     actions: group.actions.map((goal, position) => ({goal, id: index + ':' + position})).filter(item => M.filled(item.goal))
   }));
   const used = sections.filter(item => item.named || item.actions.length);
@@ -35,7 +34,7 @@ export default function Areas() {
       </View>
       <Progress percent={percent} />
       <T size={12.8} c={color.muted} style={{marginTop: 7, marginBottom: 20}}>
-        {total ? `실행 목표 ${total}개 중 ${done}개 완료 · 누르면 완료, 길게 누르면 수정` : '영역을 정하고 실행 목표를 추가해 보세요'}
+        {total ? `실행 목표 ${total}개 중 ${done}개 완료 · 동그라미를 누르면 완료` : '영역을 정하고 실행 목표를 추가해 보세요'}
       </T>
       {!M.filled(board.core) && (
         <Pressable accessibilityRole="button" onPress={() => openEditor('core')} style={[styles.add, styles.core]}>
@@ -44,8 +43,7 @@ export default function Areas() {
       )}
       {used.map(({index, tile, label, slot, actions}) => (
         <View key={index} style={{marginBottom: 18}}>
-          <Pressable accessibilityRole="button" accessibilityHint="영역 이름을 편집해요" onPress={() => openEditor(index + ':main')}
-            onLongPress={hold(index + ':main')} delayLongPress={480} style={({pressed}) => [styles.areaTitle, pressed && {opacity: 0.6}]}>
+          <Pressable accessibilityRole="button" onPress={() => openCell(index + ':main')} style={({pressed}) => [styles.areaTitle, pressed && {opacity: 0.6}]}>
             <View style={[styles.halo, {backgroundColor: tile + '40'}]}><View style={[styles.dot, {backgroundColor: tile}]} /></View>
             <T size={16.8} w={800} style={{flex: 1}}>{label}</T>
             {actions.length ? <T size={13} w={700} c={color.muted}>{actions.filter(item => item.goal.doneAt).length} / {actions.length}</T> : null}
@@ -81,17 +79,18 @@ function Row({goal, id, boardKey, tile, first}: {goal: Goal; id: string; boardKe
   const title = M.goalTitle(goal);
   return (
     <View style={[{flexDirection: 'row', alignItems: 'center'}, !first && styles.divided]}>
-      <Pressable accessibilityRole="checkbox" accessibilityState={{checked: done}} accessibilityLabel={title} accessibilityHint="길게 누르면 수정할 수 있어요"
-        accessibilityActions={[{name: 'longpress', label: '수정'}]} onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'longpress') openEditor(id); }}
-        onPress={() => toggleGoal(boardKey, id)} onLongPress={hold(id)} delayLongPress={480} style={({pressed}) => [styles.row, pressed && {opacity: 0.55}]}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{checked: done}} accessibilityLabel={title + ' 완료'} onPress={() => toggleGoal(boardKey, id)}
+        style={({pressed}) => [styles.toggle, pressed && {opacity: 0.55}]}>
         <View style={[styles.check, {borderColor: tile}, done && {backgroundColor: tile}]}>{done && <Icon name="check" size={15} color="#1b1d16" stroke={2.6} />}</View>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityHint="눌러서 메뉴 열기" onPress={() => openCell(id)} style={({pressed}) => [styles.row, pressed && {opacity: 0.55}]}>
         <View style={{flex: 1, gap: 1}}>
           <T size={15.5} w={600} c={done ? color.muted : color.ink} style={[{lineHeight: 22}, done && strike('#ffffff55')]}>{title}</T>
           {goal.doneAt ? <T size={12} w={700} c={color.accent}>{M.shortDate(goal.doneAt)} 완료</T> : null}
         </View>
       </Pressable>
       {goal.photo ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={title + ' 사진'} hitSlop={5} onPress={() => openEditor(id)} style={{marginRight: 10}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={title + ' 사진'} hitSlop={5} onPress={() => openCell(id)} style={{marginRight: 10}}>
           <Image source={{uri: goal.photo}} style={{width: 38, height: 38, borderRadius: 8}} />
         </Pressable>
       ) : null}
@@ -105,7 +104,8 @@ const styles = StyleSheet.create({
   dot: {width: 11, height: 11, borderRadius: 6},
   list: {borderWidth: 1, borderColor: color.line, borderRadius: 13, backgroundColor: color.surface, overflow: 'hidden'},
   divided: {borderTopWidth: 1, borderTopColor: color.hairline},
-  row: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 53, paddingLeft: 13, paddingRight: 10, paddingVertical: 6},
+  row: {flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 53, paddingRight: 10, paddingVertical: 6},
+  toggle: {alignSelf: 'stretch', justifyContent: 'center', paddingLeft: 13, paddingRight: 13},
   check: {width: 24, height: 24, borderRadius: 12, borderWidth: 2, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center'},
   add: {flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 50, paddingHorizontal: 17},
   core: {borderWidth: 1, borderStyle: 'dashed', borderColor: '#555', borderRadius: 13, marginBottom: 18},

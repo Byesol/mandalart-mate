@@ -14,8 +14,9 @@ export const Avatar = ({name, tint = 4, size = 36}: {name: string; tint?: number
 );
 
 const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-export const MiniBoard = memo(function MiniBoard({posts}: {posts: Post[]}) {
-  const board = boardFromPosts(posts);
+export const MiniBoard = memo(function MiniBoard({posts, theme}: {posts: Post[]; theme?: string}) {
+  const board = boardFromPosts(posts, theme);
+  const palettes = M.colorsOf(board);
   return (
     <View style={styles.mini} importantForAccessibility="no-hide-descendants">
       {[0, 3, 6].map(row => (
@@ -26,7 +27,7 @@ export const MiniBoard = memo(function MiniBoard({posts}: {posts: Post[]}) {
                 <View key={line} style={styles.cellRow}>
                   {nine.slice(line, line + 3).map(position => {
                     const {goal} = M.boardCell(board, block, position);
-                    const tile = M.palettes[block === 4 ? position : block][0];
+                    const tile = palettes[block === 4 ? position : block][0];
                     return <View key={position} style={[styles.cell, M.filled(goal) && {backgroundColor: tile}]}>
                       {goal.doneAt ? <View style={styles.shade} /> : null}
                     </View>;

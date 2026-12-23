@@ -2,7 +2,7 @@ import {Image, Pressable, StyleSheet, View} from 'react-native';
 import {useBoards} from '../../../lib/boards.ts';
 import * as M from '../../../lib/model.ts';
 import type {Entry} from '../../../lib/model.ts';
-import {openEditor} from '../../../sheets/goal-editor';
+import {openCell} from '../../../sheets/cell-menu';
 import {BackButton} from '../../../ui/back-button';
 import {Icon} from '../../../ui/icon';
 import {Note, Panel, T, Title} from '../../../ui/kit';
@@ -29,8 +29,8 @@ export default function Completed() {
           <T size={13.8} w={700} c={color.muted} accessibilityRole="header" style={{marginBottom: 7}}>{day}</T>
           <View style={styles.list}>
             {entries.map((entry, index) => (
-              <Pressable key={entry.id} accessibilityRole="button" onPress={() => openEditor(entry.id)} style={({pressed}) => [styles.row, index > 0 && styles.divided, pressed && {opacity: 0.6}]}>
-                <View style={[styles.check, {backgroundColor: M.palettes[M.tintOf(entry)][3]}]}><Icon name="check" size={15} color="#130f14" stroke={2.4} /></View>
+              <Pressable key={entry.id} accessibilityRole="button" onPress={() => openCell(entry.id)} style={({pressed}) => [styles.row, index > 0 && styles.divided, pressed && {opacity: 0.6}]}>
+                <View style={[styles.check, {backgroundColor: M.colorsOf(board)[M.tintOf(entry)][3]}]}><Icon name="check" size={15} color="#130f14" stroke={2.4} /></View>
                 <View style={{flex: 1, gap: 2}}>
                   <T size={15.5} w={600}>{M.goalTitle(entry.goal)}</T>
                   <T size={12.8} c={color.muted}>{M.entryLabel(board, entry)}</T>

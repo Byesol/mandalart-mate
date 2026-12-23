@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   name: '만다라트 메이트',
   slug: 'mandalart-mate',
   scheme: 'io.github.byesol.mandalartmate',
-  version: '1.1.0',
+  version: '1.2.0',
   runtimeVersion: {policy: 'fingerprint'},
   updates: projectId ? {url: 'https://u.expo.dev/' + projectId} : {enabled: false},
   orientation: 'portrait',
@@ -19,7 +19,7 @@ const config: ExpoConfig = {
   backgroundColor: '#000000',
   ios: {
     bundleIdentifier: 'io.github.byesol.mandalartmate',
-    buildNumber: '16',
+    buildNumber: '17',
     appleTeamId: '5B2MYJQS6K',
     supportsTablet: false,
     config: {usesNonExemptEncryption: false},
@@ -33,7 +33,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.github.byesol.mandalartmate',
-    versionCode: 16,
+    versionCode: 17,
     adaptiveIcon: {foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-foreground.png', backgroundColor: '#e1fb78'},
     blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW']
   },

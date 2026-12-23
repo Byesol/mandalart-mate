@@ -16,7 +16,7 @@ export function createFakeCloud() {
     const ref = {
       collection, id,
       get: async () => snapshot(ref),
-      set: async value => { table(collection).set(id, copy(value)); },
+      set: async (value, {merge} = {}) => { table(collection).set(id, {...(merge ? table(collection).get(id) : {}), ...copy(value)}); },
       create: async value => {
         if (table(collection).has(id)) throw Object.assign(new Error('Already exists'), {code: 6});
         table(collection).set(id, copy(value));
@@ -36,7 +36,7 @@ export function createFakeCloud() {
   });
   const writer = () => {
     const work = [];
-    const add = method => (ref, value) => { work.push(() => ref[method](value)); };
+    const add = method => (ref, ...rest) => { work.push(() => ref[method](...rest)); };
     return {set: add('set'), create: add('create'), update: add('update'), delete: add('delete'),
       commit: async () => { for (const step of work) await step(); }};
   };

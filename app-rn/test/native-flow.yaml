@@ -20,13 +20,29 @@ appId: io.github.byesol.mandalartmate
 - tapOn: '저장'
 - assertVisible: 'Health 실행 목표 · Run 5km'
 
-# Tap completes, long press edits, tapping outside closes
+# A tap opens the menu, tapping outside closes
 - tapOn: 'Health 실행 목표 · Run 5km'
+- assertVisible: '완료하기'
+- takeScreenshot: 02-menu
+- tapOn: '완료하기'
 - assertVisible: 'Health 실행 목표 · Run 5km · 완료'
-- longPressOn: 'Health 실행 목표 · Run 5km · 완료'
+- tapOn: 'Health 실행 목표 · Run 5km · 완료'
+- tapOn: '수정'
 - assertVisible: '실행 목표 편집'
 - tapOn: {point: '50%,8%'}
 - assertNotVisible: '실행 목표 편집'
+
+# Hold and drag along the top row into area 3. So slow that the finger has barely moved when the hold is recognised.
+- swipe: {from: 'Health 실행 목표 · Run 5km · 완료', direction: RIGHT, duration: 25000}
+- assertVisible: '영역 3 실행 목표 · Run 5km · 완료'
+
+# Colours
+- scrollUntilVisible: {element: '색 테마', direction: DOWN}
+- tapOn: '색 테마'
+- tapOn: '바다'
+- takeScreenshot: 02-themes
+- tapOn: {point: '50%,8%'}
+- scrollUntilVisible: {element: '새 목표판', direction: UP}
 - takeScreenshot: 03-home
 
 # Other tabs
@@ -41,9 +57,10 @@ appId: io.github.byesol.mandalartmate
 
 # Goals survive a restart
 - launchApp: {stopApp: true}
-- extendedWaitUntil: {visible: 'Health 실행 목표 · Run 5km · 완료', timeout: 30000}
+- extendedWaitUntil: {visible: '영역 3 실행 목표 · Run 5km · 완료', timeout: 30000}
 
 # The picture is drawn, then handed to the system share sheet
+- scrollUntilVisible: {element: '이미지 저장', direction: DOWN}
 - tapOn: '이미지 저장'
 - tapOn: '고른 목표를 이미지로 저장'
 - tapOn: '전체 선택'

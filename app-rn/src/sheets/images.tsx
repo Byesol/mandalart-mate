@@ -63,17 +63,18 @@ const ImageText = ({size, w, c, lines, style, children}: {size: number; w: keyof
 const Photo = ({uri, style}: {uri: string; style: object}) => <Image source={{uri}} style={style} resizeMode="cover" fadeDuration={0} onLoadEnd={() => photoReady()} />;
 
 function BoardImage({board}: {board: Board}) {
+  const palettes = M.colorsOf(board);
   return (
     <View style={{width: px(1260), height: px(1360), backgroundColor: '#111111', paddingHorizontal: px(60), paddingTop: px(38)}}>
       <ImageText size={27} w={700} c="#d8ef96">만다라트 메이트</ImageText>
       <ImageText size={42} w={800} c="#f6f5f9" lines={1} style={{marginTop: px(6)}}>{board.core.text || '내 만다라트'}</ImageText>
       <View style={{position: 'absolute', top: px(160), left: px(60), width: px(1141), flexDirection: 'row', flexWrap: 'wrap', gap: px(12)}}>
-        {M.palettes.map((palette, block) => (
+        {palettes.map((palette, block) => (
           <View key={block} style={{width: px(372), height: px(372), borderRadius: px(13), padding: px(4), flexDirection: 'row', flexWrap: 'wrap', gap: px(2), backgroundColor: palette[2]}}>
-            {M.palettes.map((_, position) => {
+            {palettes.map((_, position) => {
               const {goal, kind} = M.boardCell(board, block, position);
-              const tile = M.palettes[block === 4 ? position : block];
-              const background = kind === 'core' ? '#f6f4dd' : !M.filled(goal) ? '#252528' : tile[kind === 'goal' ? 0 : 1];
+              const tile = palettes[block === 4 ? position : block];
+              const background = kind === 'core' ? palettes[4][0] : !M.filled(goal) ? '#252528' : tile[kind === 'goal' ? 0 : 1];
               return (
                 <View key={position} style={{width: px(119.9), height: px(120), borderRadius: px(6), overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: px(6), backgroundColor: background}}>
                   {goal.photo ? <Photo uri={goal.photo} style={StyleSheet.absoluteFill} /> : null}

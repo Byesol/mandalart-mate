@@ -1,6 +1,6 @@
 export const siteUrl = 'https://mates-api-194408282768.asia-northeast3.run.app';
 export const contactEmail = 'bsj5967@gmail.com';
-export const demoCode = 'DE30DE30DE30DE';
+export const demoName = '데모메이트';
 export const authCallback = 'io.github.byesol.mandalartmate://auth/callback';
 
 // Public client identifiers (same values as config/firebase.mobile.json).

@@ -41,19 +41,29 @@ export function changeBoards(change: (boards: Board[], active: number) => {board
 }
 
 // The board is named by key so an edit still reaches the right board if another one was selected meanwhile.
-export function saveGoal(boardKey: string, id: string, change: (goal: Goal) => Goal) {
-  return changeBoards((boards, active) => {
-    const index = boards.findIndex(board => board.key === boardKey);
-    const entry = index >= 0 ? M.locate(boards[index], id) : null;
-    if (!entry) return null;
-    return {active, boards: boards.map((board, position) => (position === index ? M.withGoal(board, id, change(entry.goal)) : board))};
-  });
+export function saveBoard(key: string, change: (board: Board) => Board) {
+  return changeBoards((boards, active) => (boards.some(board => board.key === key) ?
+    {active, boards: boards.map(board => (board.key === key ? change(board) : board))} : null));
 }
+// A goal that is emptied also loses its hidden mark, so the next goal in that cell starts out visible.
+export const saveGoal = (boardKey: string, id: string, change: (goal: Goal) => Goal) => saveBoard(boardKey, board => {
+  const goal = change(M.locate(board, id)!.goal);
+  const next = M.withGoal(board, id, goal);
+  return M.filled(goal) ? next : M.withHidden(next, id, false);
+});
 
 export const selectBoard = (index: number) => changeBoards((boards, active) => (boards[index] && index !== active ? {boards, active: index} : null));
 export const maxBoards = 30;
 export const addBoard = () => changeBoards(boards => (boards.length >= maxBoards ? null :
   {boards: [...boards, M.createBoard(newBoardKey())], active: boards.length}));
+export const moveBoard = (key: string, step: -1 | 1) => changeBoards((boards, active) => {
+  const from = boards.findIndex(board => board.key === key);
+  const to = from + step;
+  if (from < 0 || !boards[to]) return null;
+  const next = [...boards];
+  [next[from], next[to]] = [next[to], next[from]];
+  return {boards: next, active: active === from ? to : active === to ? from : active};
+});
 export const deleteBoard = (key: string) => changeBoards((boards, active) => {
   const index = boards.findIndex(board => board.key === key);
   if (index < 0 || boards.length < 2) return null;

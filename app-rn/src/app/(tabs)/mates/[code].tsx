@@ -4,7 +4,8 @@ import {Redirect, useLocalSearchParams, useRouter} from 'expo-router';
 import {loadMates, mateAction, useMates} from '../../../lib/mates.ts';
 import {boardFromPosts, byRecency, isAction, localId, mateBoards, stats} from '../../../lib/social.ts';
 import {openConfirm} from '../../../sheets/confirm';
-import {openPost, openSharing} from '../../../sheets/mates';
+import {openVisibility} from '../../../sheets/board-menu';
+import {openPost} from '../../../sheets/mates';
 import {BackButton} from '../../../ui/back-button';
 import {Grid} from '../../../ui/grid';
 import {Button, Note, Panel, Pills, T, Title} from '../../../ui/kit';
@@ -22,7 +23,7 @@ export default function Mate() {
   // Signed out, blocked, disconnected or opened before the list was loaded.
   if (!data || !friend) return <Redirect href="/mates" />;
 
-  const boards = mateBoards(data.posts.filter(post => post.code === code));
+  const boards = mateBoards(data.posts.filter(post => post.code === code), friend.boards);
   const current = boards.find(board => board.key === selected) ?? boards[0];
   const posts = current?.posts ?? [];
   const count = stats(posts);
@@ -45,16 +46,20 @@ export default function Mate() {
         </ScrollView>
       )}
       {posts.length ? <>
-        <Grid readonly board={boardFromPosts(posts)} onPress={id => {
+        <Grid readonly board={boardFromPosts(posts, current?.theme)} onPress={id => {
           const post = posts.find(item => localId(item.id) === id);
           if (post) openPost(post);
         }} />
         <T size={13} c={color.muted} style={{marginTop: 9, marginHorizontal: 3}}>칸을 누르면 자세히 보고 좋아요를 누를 수 있어요.</T>
       </> : <Panel><Note>아직 나에게 공개한 목표가 없어요.</Note></Panel>}
       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 13, marginBottom: 18}}>
-        <Button icon="share" label="내 목표 공개 설정" onPress={() => openSharing([friend])} />
+        <Button icon="eye" label="내 목표판 공개" onPress={openVisibility} />
+        <Button label="연결 해제" onPress={() => openConfirm({
+          title: '메이트 연결 해제', copy: '연결을 끊으면 서로의 목표와 사진이 더는 보이지 않아요. 나중에 다시 요청할 수 있어요.', label: '연결 해제',
+          run: async () => { await mateAction('remove', {code}); router.navigate('/mates'); }, done: '메이트 연결을 해제했어요.'
+        })} />
         <Button label="차단" onPress={() => openConfirm({
-          title: '메이트 차단', copy: '차단하면 연결이 끊기고 서로 공개한 목표와 사진이 사라져요. 상대는 다시 연결 요청을 보낼 수 없어요.', label: '차단',
+          title: '메이트 차단', copy: '차단하면 연결이 끊기고 서로의 목표와 사진이 더는 보이지 않아요. 상대는 다시 연결 요청을 보낼 수 없어요.', label: '차단',
           run: async () => { await mateAction('block', {code}); router.navigate('/mates'); }, done: '메이트를 차단했어요.'
         })} />
       </View>
