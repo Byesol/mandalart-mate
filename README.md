@@ -86,7 +86,7 @@ Android 앱 ID와 iOS 번들 ID는 `io.github.byesol.mandalartmate`입니다.
 | 비밀 값 | Secret Manager `auth-state-key`, `google-client-secret`, `kakao-client-secret`, `apple-private-key` |
 | Firebase 웹 설정 | `config/firebase.mobile.json` (공개 설정값) |
 
-서버 배포:
+서버 배포: 배포할 커밋을 `release-server` 브랜치에 푸시하면 `server-deploy.yml`이 테스트한 뒤 Cloud Run에 배포합니다. 저장된 키 없이 이 저장소의 그 브랜치만 `server-deploy` 서비스 계정을 쓸 수 있습니다. 직접 배포하려면:
 
 ```sh
 cd server
