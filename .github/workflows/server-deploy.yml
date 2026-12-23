@@ -1,0 +1,39 @@
+# Deploys server/ to Cloud Run when `release-server` is pushed. Signs in without a stored key: Google trusts only this repository and branch.
+# Environment variables, secrets and public access of the running service are kept as they are.
+name: Server deploy
+on:
+  push:
+    branches: [release-server]
+permissions:
+  contents: read
+  id-token: write
+concurrency: server-deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROJECT: mandalart-mate-515804
+      REGION: asia-northeast3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Test
+        working-directory: app-rn
+        run: node --test test/mates.test.mjs test/cloud.test.mjs
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/194408282768/locations/global/workloadIdentityPools/github/providers/mandalart-mate
+          service_account: server-deploy@mandalart-mate-515804.iam.gserviceaccount.com
+      - name: Deploy
+        run: |
+          echo "Before: $(gcloud run services describe mates-api --project=$PROJECT --region=$REGION --format='value(status.latestReadyRevisionName)')"
+          gcloud run deploy mates-api --source server --project=$PROJECT --region=$REGION --quiet \
+            --service-account=mates-api@$PROJECT.iam.gserviceaccount.com
+      - name: Check the live server
+        run: |
+          url=https://mates-api-194408282768.asia-northeast3.run.app
+          curl -fsS --retry 5 --retry-all-errors "$url/health"
+          curl -fsS "$url/support" | grep -q 데모메이트
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/mates/state")" = 401
