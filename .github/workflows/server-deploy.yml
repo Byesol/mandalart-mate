@@ -30,7 +30,8 @@ jobs:
         run: |
           echo "Before: $(gcloud run services describe mates-api --project=$PROJECT --region=$REGION --format='value(status.latestReadyRevisionName)')"
           gcloud run deploy mates-api --source server --project=$PROJECT --region=$REGION --quiet \
-            --service-account=mates-api@$PROJECT.iam.gserviceaccount.com
+            --service-account=mates-api@$PROJECT.iam.gserviceaccount.com \
+            --build-service-account=projects/$PROJECT/serviceAccounts/server-build@$PROJECT.iam.gserviceaccount.com
       - name: Check the live server
         run: |
           url=https://mates-api-194408282768.asia-northeast3.run.app
