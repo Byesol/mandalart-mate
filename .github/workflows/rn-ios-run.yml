@@ -1,0 +1,79 @@
+# The iPhone walk-through itself. Started by rn-ios.yml. `started` tells whether a Mac was found at all.
+name: RN iPhone walk-through
+on:
+  workflow_call:
+    outputs:
+      started: {value: '${{ jobs.ios.outputs.started }}'}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app-rn
+
+env:
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    outputs:
+      started: ${{ steps.started.outputs.yes }}
+    steps:
+      - {id: started, run: 'echo yes=true >> "$GITHUB_OUTPUT"', working-directory: .}
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        id: built
+        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-adhoc-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm, cache-dependency-path: app-rn/package-lock.json}
+      - run: npm ci
+        if: steps.built.outputs.cache-hit != 'true'
+      - run: npx expo prebuild --platform ios --no-install
+        if: steps.built.outputs.cache-hit != 'true'
+      - run: pod install --project-directory=ios
+        if: steps.built.outputs.cache-hit != 'true'
+      # Signed ad hoc: without any signature the simulator refuses the keychain, and sign-in needs it.
+      - name: Build for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet build
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: {path: app-rn/build/Build/Products/Release-iphonesimulator/app.app, key: "rn-sim-adhoc-${{ hashFiles('app-rn/src/**', 'app-rn/assets/**', 'app-rn/plugins/**', 'app-rn/package-lock.json', 'app-rn/app.config.ts', 'app-rn/tsconfig.json') }}"}
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Pick and boot a simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")][-1])')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - name: Walk through the app
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '360000'
+        run: |
+          mkdir -p out && cd out
+          xcrun simctl bootstatus "$SIMULATOR"
+          xcrun simctl install "$SIMULATOR" ../build/Build/Products/Release-iphonesimulator/app.app
+          walk() { maestro --device "$SIMULATOR" test ../test/native-flow.yaml 2>&1 | tee walk.txt; return "${PIPESTATUS[0]}"; }
+          # Only when Maestro itself did not start, before the app was opened, is it worth another try
+          walk || { grep -q 'iOS driver not ready in time' walk.txt && xcrun simctl shutdown "$SIMULATOR" && xcrun simctl boot "$SIMULATOR" && xcrun simctl bootstatus "$SIMULATOR" && walk; } || {
+            xcrun simctl io "$SIMULATOR" screenshot failed.png
+            # What Maestro could see at that moment
+            maestro --device "$SIMULATOR" hierarchy 2>/dev/null | grep -E '"(text|accessibilityText|title)" *: *"[^"]' | sort -u | head -80 || true
+            xcrun simctl spawn "$SIMULATOR" log show --last 5m --predicate 'process == "app"' > log.txt; exit 1; }
+      - name: Print small screenshots into the log
+        if: always()
+        run: |
+          find out ~/.maestro/tests -name '*.png' | while read -r f; do
+            sips -s format jpeg -s formatOptions 60 --resampleWidth 420 "$f" --out /tmp/s.jpg >/dev/null
+            echo "@@IMG $(basename "$f" .png | tr -c 'A-Za-z0-9\n-' _) $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: rn-ios, path: 'app-rn/out'}

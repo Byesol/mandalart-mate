@@ -1,0 +1,33 @@
+# Builds the React Native app (app-rn/) for the iPhone simulator and walks through it.
+# macOS runners are scarce, so this runs when app changes reach main, by hand,
+# or on another branch when the pushed commit message contains [ios].
+name: RN iPhone check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['app-rn/**', '!app-rn/**.md', '.github/workflows/rn-ios*.yml']
+
+# GitHub gives up on a macOS job that finds no free Mac within about 15 minutes, so the run queues up to 4 times.
+permissions:
+  contents: read
+
+concurrency:
+  group: rn-ios-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[ios]') }}
+  cancel-in-progress: true
+
+jobs:
+  try1:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[ios]')
+    uses: ./.github/workflows/rn-ios-run.yml
+  try2:
+    needs: try1
+    if: always() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true'
+    uses: ./.github/workflows/rn-ios-run.yml
+  try3:
+    needs: try2
+    if: always() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true'
+    uses: ./.github/workflows/rn-ios-run.yml
+  try4:
+    needs: try3
+    if: always() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true'
+    uses: ./.github/workflows/rn-ios-run.yml

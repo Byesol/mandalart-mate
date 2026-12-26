@@ -19,6 +19,7 @@ GitHub 설치 파일은 이 비공개 저장소에 접근할 수 있는 계정�
 
 | 경로 | 내용 |
 |---|---|
+| `app-rn/` | React Native(Expo) 앱. 1.1.0부터 배포할 iPhone·Android 앱 ([안내](app-rn/README.md)) |
 | `web/` | 웹과 모바일에서 쓰는 목표판 화면 |
 | `server/` | 앱 메이트 API, 로그인 서버, 계정 삭제, 개인정보처리방침(`/privacy`)·지원(`/support`) 페이지 (Google Cloud Run, Firestore, Cloud Storage) |
 | `worker/` · `drizzle/` | 기존 비공개 웹의 메이트 API와 D1 마이그레이션 |
@@ -85,7 +86,7 @@ Android 앱 ID와 iOS 번들 ID는 `io.github.byesol.mandalartmate`입니다.
 | 비밀 값 | Secret Manager `auth-state-key`, `google-client-secret`, `kakao-client-secret`, `apple-private-key` |
 | Firebase 웹 설정 | `config/firebase.mobile.json` (공개 설정값) |
 
-서버 배포:
+서버 배포: 배포할 커밋을 `release-server` 브랜치에 푸시하면 `server-deploy.yml`이 테스트한 뒤 Cloud Run에 배포합니다. 저장된 키 없이 이 저장소의 그 브랜치만 `server-deploy` 서비스 계정을 쓸 수 있습니다. 직접 배포하려면:
 
 ```sh
 cd server
