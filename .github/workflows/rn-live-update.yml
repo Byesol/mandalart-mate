@@ -24,3 +24,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck && npm test
       - run: npx --yes eas-cli@latest update --channel production --environment production --platform all --message "$(git log -1 --format=%s)" --non-interactive
+      # Asks the way an installed app does
+      - name: Check that phones can get it
+        run: |
+          version=$(node -p "require('fs').readFileSync('app.config.ts','utf8').match(/version: '([\d.]+)'/)[1]")
+          for platform in ios android; do
+            curl -fsS https://u.expo.dev/990e3931-6b50-42cc-8d03-9cf2dea48631 -H "expo-platform: $platform" -H "expo-runtime-version: $version" \
+              -H 'expo-channel-name: production' -H 'expo-protocol-version: 1' -H 'accept: multipart/mixed' > "$platform.txt"
+            grep -q launchAsset "$platform.txt" && echo "$platform $version: update available"
+          done
