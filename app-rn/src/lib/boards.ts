@@ -54,8 +54,10 @@ export const saveGoal = (boardKey: string, id: string, change: (goal: Goal) => G
 
 export const selectBoard = (index: number) => changeBoards((boards, active) => (boards[index] && index !== active ? {boards, active: index} : null));
 export const maxBoards = 30;
-export const addBoard = () => changeBoards(boards => (boards.length >= maxBoards ? null :
-  {boards: [...boards, M.createBoard(newBoardKey())], active: boards.length}));
+export const addBoard = (make: (key: string) => Board) => changeBoards(boards => (boards.length >= maxBoards ? null :
+  {boards: [...boards, make(newBoardKey())], active: boards.length}));
+export const replaceEmptyBoard = (make: (key: string) => Board) => changeBoards((boards, active) => (M.populatedGoals(boards[active]).length ? null :
+  {boards: boards.map((board, index) => (index === active ? make(board.key) : board)), active}));
 export const moveBoard = (key: string, step: -1 | 1) => changeBoards((boards, active) => {
   const from = boards.findIndex(board => board.key === key);
   const to = from + step;

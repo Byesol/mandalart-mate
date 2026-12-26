@@ -1,5 +1,5 @@
 // One bottom sheet for the whole app. It rides on the keyboard frame by frame, so both move together.
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import type {ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {useReanimatedKeyboardAnimation} from 'react-native-keyboard-controller';
@@ -47,16 +47,15 @@ export function SheetHost() {
   const shown = useSharedValue(0);
   const panelHeight = useSharedValue(windowHeight);
   const [mounted, setMounted] = useState(false);
-  const latest = useRef(open);
-  latest.current = open;
 
   function finishClosing() {
-    if (latest.current) return;
+    if (store.get().open) return; // opened again meanwhile
     setMounted(false);
     store.set({node: null});
   }
 
   useEffect(() => {
+    if (!open && !mounted) return;
     if (open) setMounted(true);
     shown.value = withTiming(open ? 1 : 0, {duration: open ? 280 : 200, easing: Easing.out(Easing.cubic)}, done => {
       if (done && !open) scheduleOnRN(finishClosing);

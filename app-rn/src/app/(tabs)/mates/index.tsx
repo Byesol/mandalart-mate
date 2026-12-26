@@ -5,7 +5,7 @@ import {demoName} from '../../../lib/config.ts';
 import {loadMates, markSeen, mateAction, useMates} from '../../../lib/mates.ts';
 import * as M from '../../../lib/model.ts';
 import {session} from '../../../lib/session';
-import {byRecency, isAction, mateBoards, stats} from '../../../lib/social.ts';
+import {byRecency, isNews, mateBoards, stats} from '../../../lib/social.ts';
 import type {Friend, Post} from '../../../lib/social.ts';
 import {useStore} from '../../../lib/store.ts';
 import {openConfirm} from '../../../sheets/confirm';
@@ -62,7 +62,7 @@ export default function Mates() {
   const requests = data.connections.filter(friend => friend.status === 'pending');
   const byFriend = new Map(friends.map(friend => [friend.code, mateBoards(data.posts.filter(post => post.code === friend.code), friend.boards)]));
   const likes = data.received.filter(item => item.cheerAt).slice(0, 3);
-  const feed = data.posts.filter(post => isAction(post.id)).sort(byRecency).slice(0, 20);
+  const feed = data.posts.filter(isNews).sort(byRecency).slice(0, 20);
   async function refresh() {
     setRefreshing(true);
     await loadMates();

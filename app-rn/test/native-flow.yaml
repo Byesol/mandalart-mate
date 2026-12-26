@@ -4,7 +4,11 @@ appId: io.github.byesol.mandalartmate
 - launchApp: {clearState: true}
 # The Android emulator's own launcher sometimes hangs and its dialog covers the app
 - tapOn: {text: 'Close app', optional: true}
-- extendedWaitUntil: {visible: '중심 목표 추가', timeout: 60000}
+- extendedWaitUntil: {visible: '이 판으로 시작', timeout: 60000}
+- takeScreenshot: 00-start
+- tapOn: {point: '50%,5%'}
+- extendedWaitUntil: {notVisible: '이 판으로 시작', timeout: 5000}
+- assertVisible: '중심 목표 추가'
 - takeScreenshot: 01-empty
 
 # Goals: centre, area, action
@@ -39,13 +43,27 @@ appId: io.github.byesol.mandalartmate
 - assertVisible: '영역 3 실행 목표 · Run 5km · 완료'
 
 # Colours
-- scrollUntilVisible: {element: '색 테마', direction: DOWN}
-- tapOn: '색 테마'
+- scrollUntilVisible: {element: '꾸미기', direction: DOWN}
+- tapOn: '꾸미기'
 - tapOn: '바다'
 - takeScreenshot: 02-themes
 - tapOn: {point: '50%,8%'}
 - scrollUntilVisible: {element: '새 목표판', direction: UP}
 - takeScreenshot: 03-home
+
+# A numbered board from the examples
+- tapOn: '새 목표판'
+- tapOn: '기록'
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: 03-start-log
+- tapOn: '이 판으로 시작'
+- inputText: 'Gym 64'
+- tapOn: '저장'
+- tapOn: '1~8 실행 목표 · 1'
+- tapOn: '완료하기'
+- assertVisible: '1~8 실행 목표 · 1 · 완료'
+- takeScreenshot: 03-log
+- tapOn: 'My best year'
 
 # Other tabs
 - tapOn: '목표 영역'

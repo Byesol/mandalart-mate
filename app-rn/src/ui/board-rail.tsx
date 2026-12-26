@@ -1,22 +1,12 @@
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
-import {addBoard, getBoards, maxBoards, selectBoard, useBoards} from '../lib/boards.ts';
+import {selectBoard, useBoards} from '../lib/boards.ts';
 import * as M from '../lib/model.ts';
 import {openBoardMenu} from '../sheets/board-menu';
-import {openEditor} from '../sheets/goal-editor';
+import {openStart} from '../sheets/start';
 import {Icon} from './icon';
 import {T} from './kit';
 import {color} from './theme';
 import {toast} from './toast';
-
-async function createBoard() {
-  if (getBoards().boards.length >= maxBoards) return toast(`목표판은 ${maxBoards}개까지 만들 수 있어요.`);
-  try {
-    await addBoard();
-    openEditor('core');
-  } catch {
-    toast('새 목표판을 만들지 못했어요.');
-  }
-}
 
 const select = (index: number) => selectBoard(index).then(() => true, () => { toast('목표판을 바꾸지 못했어요.'); return false; });
 
@@ -39,7 +29,7 @@ export function BoardRail() {
           </Pressable>
         );
       })}
-      <Pressable accessibilityRole="button" accessibilityLabel="새 목표판" style={styles.item} onPress={createBoard}>
+      <Pressable accessibilityRole="button" accessibilityLabel="새 목표판" style={styles.item} onPress={() => openStart()}>
         <View style={styles.ring}><View style={[styles.circle, {borderWidth: 2, borderColor: '#555', backgroundColor: color.surface}]}><Icon name="plus" size={19} /></View></View>
         <T size={12.2} w={700} c={color.muted}>새 목표판</T>
       </Pressable>

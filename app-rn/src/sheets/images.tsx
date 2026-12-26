@@ -73,6 +73,7 @@ function BoardImage({board}: {board: Board}) {
           <View key={block} style={{width: px(372), height: px(372), borderRadius: px(13), padding: px(4), flexDirection: 'row', flexWrap: 'wrap', gap: px(2), backgroundColor: palette[2]}}>
             {palettes.map((_, position) => {
               const {goal, kind} = M.boardCell(board, block, position);
+              const done = goal.doneAt && !M.isMap(board);
               const tile = palettes[block === 4 ? position : block];
               const background = kind === 'core' ? palettes[4][0] : !M.filled(goal) ? '#252528' : tile[kind === 'goal' ? 0 : 1];
               return (
@@ -80,7 +81,7 @@ function BoardImage({board}: {board: Board}) {
                   {goal.photo ? <Photo uri={goal.photo} style={StyleSheet.absoluteFill} /> : null}
                   {goal.text ? <ImageText size={18} w={kind === 'core' ? 800 : 600} c="#191b13" lines={goal.photo ? 1 : 4} style={[{textAlign: 'center'},
                     goal.photo ? {position: 'absolute', bottom: 0, left: 0, right: 0, paddingVertical: px(7), backgroundColor: background} : null]}>{goal.text}</ImageText> : null}
-                  {goal.doneAt ? <View style={{position: 'absolute', top: px(5), right: px(6), width: px(22), height: px(22), borderRadius: px(5), alignItems: 'center', justifyContent: 'center', backgroundColor: '#d7ed85'}}>
+                  {done ? <View style={{position: 'absolute', top: px(5), right: px(6), width: px(22), height: px(22), borderRadius: px(5), alignItems: 'center', justifyContent: 'center', backgroundColor: '#d7ed85'}}>
                     <Icon name="check" size={px(17)} color="#25291b" stroke={3} /></View> : null}
                 </View>
               );

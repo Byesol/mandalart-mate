@@ -15,6 +15,9 @@ export const isAction = (id: string) => /^(?:[a-z0-9]{8}\/)?[0-7]:[0-7]$/.test(i
 export const recency = (post: Post) => post.doneAt || post.updatedAt || '';
 export const byRecency = (a: Post, b: Post) => recency(b).localeCompare(recency(a));
 
+// What counts as news. The 64 numbers a log board starts with only do once they are ticked off.
+export const isNews = (post: Post) => isAction(post.id) && (Boolean(post.doneAt) || post.hasPhoto === 1 || !/^\d{1,2}$/.test(post.title));
+
 export function boardFromPosts(posts: Post[], theme?: string): Board {
   let board = M.createBoard();
   board.settings.theme = M.themeName(theme);

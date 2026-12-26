@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Image, StyleSheet, TextInput, View} from 'react-native';
 import {getBoards, saveGoal} from '../lib/boards.ts';
 import * as M from '../lib/model.ts';
-import type {Entry} from '../lib/model.ts';
+import type {Board, Entry} from '../lib/model.ts';
 import {choosePhoto} from '../lib/photo.ts';
 import {Button, CheckLine, ErrorText, T} from '../ui/kit';
 import {Sheet, sheet} from '../ui/sheet';
@@ -14,17 +14,20 @@ export function openEditor(id: string) {
   const {boards, active} = getBoards();
   const board = boards[active];
   const entry = M.locate(board, id);
-  if (entry) sheet.open(<GoalEditor boardKey={board.key} entry={entry} subtitle={entry.kind === 'action' ? M.entryLabel(board, entry) : undefined} />);
+  if (entry) sheet.open(<GoalEditor board={board} entry={entry} subtitle={entry.kind === 'action' ? M.entryLabel(board, entry) : undefined} />);
 }
 
-function GoalEditor({boardKey, entry, subtitle}: {boardKey: string; entry: Entry; subtitle?: string}) {
+function GoalEditor({board, entry, subtitle}: {board: Board; entry: Entry; subtitle?: string}) {
   const {goal, id, kind} = entry;
+  const boardKey = board.key;
+  const map = M.isMap(board);
+  const words = M.wordsOf(board);
   const [text, setText] = useState(goal.text);
   const [done, setDone] = useState(Boolean(goal.doneAt));
   const [photo, setPhoto] = useState(goal.photo);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const type = kind === 'core' ? '중심 목표' : kind === 'goal' ? '영역 목표' : '실행 목표';
+  const type = kind === 'core' ? words.core : kind === 'goal' ? words.area : words.action;
 
   async function pick(source: 'camera' | 'library') {
     setError('');
@@ -48,7 +51,7 @@ function GoalEditor({boardKey, entry, subtitle}: {boardKey: string; entry: Entry
     try {
       await saveGoal(boardKey, id, current => ({text: title, doneAt: done ? current.doneAt ?? new Date().toISOString() : null, photo}));
       sheet.close();
-      toast(done && !goal.doneAt ? '목표를 완료했어요!' : '목표를 저장했어요.');
+      toast(done && !goal.doneAt ? '목표를 완료했어요!' : map ? '저장했어요.' : '목표를 저장했어요.');
     } catch {
       setError('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.');
       setBusy(false);
@@ -65,16 +68,16 @@ function GoalEditor({boardKey, entry, subtitle}: {boardKey: string; entry: Entry
       <Button label="취소" disabled={busy} onPress={sheet.close} />
       <Button label="저장" kind="primary" disabled={busy} onPress={save} />
     </>}>
-      <T size={14} w={700} style={{marginBottom: 7}}>목표 이름</T>
-      <Input value={text} onChangeText={setText} label="목표 이름" placeholder="목표 또는 사진 제목" maxLength={M.maxText} autoFocus={!goal.photo} onSubmit={save} />
-      <CheckLine checked={done} onChange={setDone} label="완료했어요" />
+      <T size={14} w={700} style={{marginBottom: 7}}>{map ? '내용' : '목표 이름'}</T>
+      <Input value={text} onChangeText={setText} label="목표 이름" placeholder={map ? '짧게 적어 보세요' : '목표 또는 사진 제목'} maxLength={M.maxText} autoFocus={!goal.photo} onSubmit={save} />
+      {!map && <CheckLine checked={done} onChange={setDone} label="완료했어요" />}
       {photo ? <Image source={{uri: photo}} style={styles.preview} resizeMode="contain" accessibilityLabel="인증 사진 미리보기" /> : null}
-      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: map ? 12 : 0}}>
         <Button label="앨범" icon="image" disabled={busy} onPress={() => pick('library')} />
         <Button label="카메라" icon="camera" disabled={busy} onPress={() => pick('camera')} />
         {photo ? <Button label="사진 제거" disabled={busy} onPress={() => setPhoto(null)} /> : null}
       </View>
-      <T size={13} c={color.muted} style={{marginTop: 9}}>사진을 넣으면 목표판 칸에 바로 보여요.</T>
+      <T size={13} c={color.muted} style={{marginTop: map ? 12 : 9}}>사진을 넣으면 목표판 칸에 바로 보여요.</T>
       <ErrorText>{error}</ErrorText>
     </Sheet>
   );

@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import {deleteBoard, getBoards, moveBoard, saveBoard, useBoards} from '../lib/boards.ts';
 import {haptic} from '../lib/haptic.ts';
 import * as M from '../lib/model.ts';
-import type {Board, ThemeName} from '../lib/model.ts';
+import type {Board, Settings, ThemeName} from '../lib/model.ts';
 import {Button, CheckLine, T, Tile, Tiles} from '../ui/kit';
 import {Sheet, sheet} from '../ui/sheet';
 import {color} from '../ui/theme';
@@ -26,7 +26,7 @@ function BoardMenu({boardKey, back}: {boardKey: string; back?: () => void}) {
     <Sheet title={name} subtitle={`목표판 ${index + 1} / ${boards.length}`} footer={back && <Button label="뒤로" onPress={back} />}>
       <Tiles>
         <Tile icon="edit" label="이름 수정" onPress={() => openEditor('core')} />
-        <Tile icon="palette" label="색 테마" onPress={() => openThemes(() => openBoardMenu(back))} />
+        <Tile icon="palette" label="꾸미기" onPress={() => openThemes(() => openBoardMenu(back))} />
         {boards.length > 1 && <>
           <Tile icon="trash" label="삭제" tint={color.danger} onPress={() => openConfirm({
             title: `"${name}" 목표판을 지울까요?`,
@@ -69,17 +69,31 @@ function Themes({boardKey, back}: {boardKey: string; back?: () => void}) {
   const {boards} = useBoards();
   const board = boards.find(item => item.key === boardKey);
   if (!board) return null;
-  const pick = (theme: ThemeName) => {
+  const change = (next: Partial<Settings>) => {
     haptic('light');
-    saveBoard(boardKey, current => ({...current, settings: {...current.settings, theme}})).catch(() => toast('색 테마를 저장하지 못했어요.'));
+    saveBoard(boardKey, current => ({...current, settings: {...current.settings, ...next}})).catch(() => toast('꾸미기를 저장하지 못했어요.'));
   };
   return (
-    <Sheet title="색 테마" subtitle={`"${M.boardName(board, boards.indexOf(board))}" 목표판에 바로 적용돼요.`} footer={back && <Button label="뒤로" onPress={back} />}>
+    <Sheet title="꾸미기" subtitle={`"${M.boardName(board, boards.indexOf(board))}" 목표판에 바로 적용돼요.`} footer={back && <Button label="뒤로" onPress={back} />}>
+      <T size={13} w={700} c={color.muted} style={styles.label}>모양</T>
+      <View accessibilityRole="radiogroup" style={styles.themes}>
+        {([[undefined, '기본', '완료 표시와 진행률'], ['map', '정리용', '완료 표시 없이 갈래로 연결']] as const).map(([look, name, detail]) => {
+          const on = board.settings.look === look;
+          return (
+            <Pressable key={name} accessibilityRole="radio" accessibilityState={{checked: on}} accessibilityLabel={name} onPress={() => change({look})}
+              style={[styles.theme, {flexBasis: '45%', gap: 3}, on && {borderColor: color.accent}]}>
+              <T size={14.5} w={700} c={on ? color.accent : color.ink}>{name}</T>
+              <T size={12} c={color.muted}>{detail}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      <T size={13} w={700} c={color.muted} style={[styles.label, {marginTop: 14}]}>색</T>
       <View accessibilityRole="radiogroup" style={styles.themes}>
         {(Object.keys(M.themes) as ThemeName[]).map(theme => {
           const on = board.settings.theme === theme;
           return (
-            <Pressable key={theme} accessibilityRole="radio" accessibilityState={{checked: on}} accessibilityLabel={M.themes[theme].name} onPress={() => pick(theme)}
+            <Pressable key={theme} accessibilityRole="radio" accessibilityState={{checked: on}} accessibilityLabel={M.themes[theme].name} onPress={() => change({theme})}
               style={[styles.theme, on && {borderColor: color.accent}]}>
               <View style={styles.swatch}>{M.themes[theme].palettes.map(([tile], index) => <View key={index} style={[styles.dot, {backgroundColor: tile}]} />)}</View>
               <T size={13} w={700} c={on ? color.accent : color.ink}>{M.themes[theme].name}</T>
@@ -96,6 +110,7 @@ const styles = StyleSheet.create({
   divided: {borderTopWidth: 1, borderTopColor: color.line},
   themes: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   theme: {flexGrow: 1, flexBasis: '22%', alignItems: 'center', gap: 7, paddingVertical: 11, borderRadius: 14, borderWidth: 2, borderColor: '#282828', backgroundColor: '#282828'},
+  label: {marginBottom: 7},
   swatch: {width: 50, height: 50, flexDirection: 'row', flexWrap: 'wrap', gap: 2},
   dot: {width: 15.3, height: 15.3, borderRadius: 3}
 });

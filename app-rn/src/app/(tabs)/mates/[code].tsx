@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {ScrollView, View} from 'react-native';
 import {Redirect, useLocalSearchParams, useRouter} from 'expo-router';
 import {loadMates, mateAction, useMates} from '../../../lib/mates.ts';
-import {boardFromPosts, byRecency, isAction, localId, mateBoards, stats} from '../../../lib/social.ts';
+import {boardFromPosts, byRecency, isNews, localId, mateBoards, stats} from '../../../lib/social.ts';
 import {openConfirm} from '../../../sheets/confirm';
 import {openVisibility} from '../../../sheets/board-menu';
 import {openPost} from '../../../sheets/mates';
@@ -27,7 +27,7 @@ export default function Mate() {
   const current = boards.find(board => board.key === selected) ?? boards[0];
   const posts = current?.posts ?? [];
   const count = stats(posts);
-  const recent = posts.filter(post => isAction(post.id)).sort(byRecency).slice(0, 8);
+  const recent = posts.filter(isNews).sort(byRecency).slice(0, 8);
   async function refresh() {
     setRefreshing(true);
     await loadMates();

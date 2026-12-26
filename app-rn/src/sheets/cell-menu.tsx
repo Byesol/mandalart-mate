@@ -61,19 +61,20 @@ function CellMenu({boardKey, id}: {boardKey: string; id: string}) {
     }, () => toast('공개 설정을 저장하지 못했어요.'));
   }
 
-  const place = kind === 'action' ? M.entryLabel(board, entry) : kind === 'goal' ? '영역 목표' : '중심 목표';
+  const map = M.isMap(board);
+  const place = M.entryLabel(board, entry);
   return (
-    <Sheet title={M.goalTitle(goal)} subtitle={[place, goal.doneAt && M.shortDate(goal.doneAt) + ' 완료', unseen && '메이트에게 숨김'].filter(Boolean).join(' · ')}>
+    <Sheet title={M.goalTitle(goal)} subtitle={[place, !map && goal.doneAt && M.shortDate(goal.doneAt) + ' 완료', unseen && '메이트에게 숨김'].filter(Boolean).join(' · ')}>
       {goal.photo ? <Image source={{uri: goal.photo}} style={{width: '100%', height: 170, borderRadius: 12, backgroundColor: color.bg, marginBottom: 10}}
         resizeMode="contain" accessibilityLabel="인증 사진" /> : null}
-      <Button kind={goal.doneAt ? 'secondary' : 'primary'} icon="check" label={goal.doneAt ? '완료 취소' : '완료하기'} style={{minHeight: 54, borderRadius: 14, marginBottom: 8}}
-        onPress={() => { sheet.close(); void toggleGoal(boardKey, id); }} />
+      {!map && <Button kind={goal.doneAt ? 'secondary' : 'primary'} icon="check" label={goal.doneAt ? '완료 취소' : '완료하기'} style={{minHeight: 54, borderRadius: 14, marginBottom: 8}}
+        onPress={() => { sheet.close(); void toggleGoal(boardKey, id); }} />}
       <Tiles>
         <Tile icon="edit" label="수정" onPress={() => openEditor(id)} />
         <Tile icon="image" label={goal.photo ? '사진 바꾸기' : '사진 넣기'} onPress={pickPhoto} />
         {kind !== 'core' && <Tile icon="swap" label="위치 바꾸기" onPress={() => sheet.open(<MovePicker boardKey={boardKey} id={id} />)} />}
         <Tile icon={unseen ? 'eye' : 'eyeOff'} label={unseen ? '메이트에게 보이기' : '메이트에게 숨기기'} onPress={toggleHidden} />
-        <Tile icon="palette" label="색 테마" onPress={() => openThemes(back)} />
+        <Tile icon="palette" label="꾸미기" onPress={() => openThemes(back)} />
         <Tile icon="trash" label="삭제" tint={color.danger} onPress={() => openConfirm({
           title: '이 목표를 지울까요?', copy: '목표의 완료 기록과 인증 사진도 함께 삭제돼요.', label: '삭제',
           run: () => saveGoal(boardKey, id, M.emptyGoal), done: '목표를 지웠어요.', back

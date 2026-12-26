@@ -67,8 +67,10 @@ type GridProps = {board: Board; readonly?: boolean; width?: number; onPress: (id
 export const Grid = memo(function Grid({board, readonly = false, width: given, onPress, source, onMove, onDragging}: GridProps) {
   const content = useContentWidth();
   const total = given ?? content;
-  // Whole device pixels keep every gap the same width: panel (6 each side), 2 block gaps of 4, blocks with 1px lines.
-  const width = PixelRatio.roundToNearestPixel(((total - 12 - 8) / 3 - 4) / 3 - 0.2);
+  const map = M.isMap(board);
+  const gap = map ? 12 : 4;
+  // Whole device pixels keep every gap the same width: panel (6 each side), 2 block gaps, blocks with 1px lines.
+  const width = PixelRatio.roundToNearestPixel(((total - 12 - gap * 2) / 3 - 4) / 3 - 0.2);
   const height = PixelRatio.roundToNearestPixel(width * 1.08);
   const palettes = M.colorsOf(board);
   const [drag, setDrag] = useState<{from: string; cell: number; to: string | null} | null>(null);
@@ -116,15 +118,15 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
   const gesture = useMemo(() => {
     const blockWidth = width * 3 + 4;
     const blockHeight = height * 3 + 4;
-    const left = (total - blockWidth * 3 - 8) / 2;
+    const left = (total - blockWidth * 3 - gap * 2) / 2;
     // Index 0-80 (block * 9 + position) of the cell under the finger, or -1 outside the board.
     const cellAt = (px: number, py: number) => {
       'worklet';
       const [bx, by] = [px - left, py - 6];
-      const [column, row] = [Math.floor(bx / (blockWidth + 4)), Math.floor(by / (blockHeight + 4))];
+      const [column, row] = [Math.floor(bx / (blockWidth + gap)), Math.floor(by / (blockHeight + gap))];
       if (column < 0 || column > 2 || row < 0 || row > 2) return -1;
-      const across = Math.min(2, Math.max(0, Math.floor((bx - column * (blockWidth + 4) - 1) / (width + 1))));
-      const down = Math.min(2, Math.max(0, Math.floor((by - row * (blockHeight + 4) - 1) / (height + 1))));
+      const across = Math.min(2, Math.max(0, Math.floor((bx - column * (blockWidth + gap) - 1) / (width + 1))));
+      const down = Math.min(2, Math.max(0, Math.floor((by - row * (blockHeight + gap) - 1) / (height + 1))));
       return (row * 3 + column) * 9 + down * 3 + across;
     };
     return Gesture.Pan().activateAfterLongPress(holdTime).enabled(Boolean(onMove)).maxPointers(1)
@@ -143,21 +145,21 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
         scheduleOnRN(actions.over, cell);
       })
       .onFinalize((_event, success) => { scheduleOnRN(actions.end, success); });
-  }, [width, height, total, Boolean(onMove)]);
+  }, [width, height, total, gap, Boolean(onMove)]);
   const ghostStyle = useAnimatedStyle(() => ({transform: [{translateX: x.value - width / 2}, {translateY: y.value - height * 0.8}, {scale: 1.3}]}));
 
   const from = drag?.from ?? source;
   const toneOf = (id: string): Tone => (!from ? null : id === from ? 'source' : drag?.to === id ? 'target' : M.canSwap(from, id) ? null : 'off');
   const face = (block: number, position: number) => {
     const entry = M.boardCell(board, block, position);
-    return {entry, goal: entry.goal, kind: entry.kind, width, height, background: palettes[block === 4 ? position : block][entry.kind === 'action' ? 1 : 0]};
+    return {entry, goal: map && entry.goal.doneAt ? {...entry.goal, doneAt: null} : entry.goal, kind: entry.kind, width, height, background: palettes[block === 4 ? position : block][entry.kind === 'action' ? 1 : 0]};
   };
   const ghost = drag ? face(Math.floor(drag.cell / 9), drag.cell % 9) : null;
   const wrap = (node: ReactNode) => (onMove ? <GestureDetector gesture={gesture}>{node as any}</GestureDetector> : node);
   return wrap(
-    <View style={styles.panel} accessibilityLabel="9×9 만다라트 목표판">
+    <View style={[styles.panel, {gap}]} accessibilityLabel="9×9 만다라트 목표판">
       {[0, 3, 6].map(row => (
-        <View key={row} style={{flexDirection: 'row', gap: 4}}>
+        <View key={row} style={{flexDirection: 'row', gap}}>
           {[0, 1, 2].map(column => {
             const block = row + column;
             return (
@@ -166,13 +168,21 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
                   const {entry, ...rest} = face(block, position);
                   return <Cell key={position} id={entry.id} {...rest} readonly={readonly} tone={toneOf(entry.id)} onPress={actions.press}
                     movable={Boolean(onMove) && entry.kind !== 'core' && M.filled(entry.goal)} hidden={!readonly && board.settings.hiddenGoals.includes(entry.id)}
-                    name={M.entryLabel(board, entry) + (entry.kind === 'action' ? ' 실행 목표' : '')} />;
+                    name={M.entryLabel(board, entry) + (entry.kind === 'action' ? ' ' + M.wordsOf(board).action : '')} />;
                 })}
               </View>
             );
           })}
         </View>
       ))}
+      {map && M.groups.map(block => {
+        // A short coloured line from the centre block to each block around it
+        const [across, down] = [block % 3 - 1, Math.floor(block / 3) - 1];
+        const length = (across && down ? gap * 1.42 : gap) + 6;
+        return <View key={block} pointerEvents="none" style={{position: 'absolute', height: 4, borderRadius: 2, width: length, backgroundColor: palettes[block][0],
+          left: total / 2 - 1 - length / 2 + across * (width * 3 + 4 + gap) / 2, top: 5 + (height * 3 + 4) * 1.5 + gap - 2 + down * (height * 3 + 4 + gap) / 2,
+          transform: [{rotate: across && down ? (across === down ? '45deg' : '-45deg') : across ? '0deg' : '90deg'}]}} />;
+      })}
       {ghost ? (
         <Reanimated.View pointerEvents="none" style={[styles.ghost, ghostStyle]}>
           <Face goal={ghost.goal} kind={ghost.kind} background={ghost.background} width={width} height={height} />
@@ -183,7 +193,7 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
 });
 
 const styles = StyleSheet.create({
-  panel: {alignItems: 'center', gap: 4, paddingVertical: 5, borderWidth: 1, borderColor: color.line, borderRadius: 15, backgroundColor: '#101010'},
+  panel: {alignItems: 'center', paddingVertical: 5, borderWidth: 1, borderColor: color.line, borderRadius: 15, backgroundColor: '#101010'},
   block: {flexDirection: 'row', flexWrap: 'wrap', gap: 1, padding: 1, borderRadius: 7},
   cell: {alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1.5, borderRadius: 4, overflow: 'hidden'},
   text: {textAlign: 'center', width: '100%'},

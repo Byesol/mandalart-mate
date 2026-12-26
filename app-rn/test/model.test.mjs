@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as M from '../src/lib/model.ts';
+import {examples, startBoard} from '../src/lib/examples.ts';
 import * as S from '../src/lib/social.ts';
 import {readCallback} from '../src/lib/auth-callback.ts';
 
@@ -106,4 +107,21 @@ test('login callback accepts only the app link with one server code', () => {
   for (const bad of [base, base + '?code=short', base + '?code=' + code + '&code=' + code, base + 'x?code=' + code, 'https://auth/callback?code=' + code]) {
     assert.equal(readCallback(bad), null);
   }
+});
+
+test('the ways to start a board', () => {
+  const log = startBoard('log', 'abcd1234');
+  assert.deepEqual(log.goals.flatMap(group => group.actions.map(goal => goal.text)), Array.from({length: 64}, (_, index) => String(index + 1)));
+  assert.equal(M.progress(log).total, 64);
+  assert.equal(log.goals[7].main.text, '57~64');
+  const [map] = M.normalizeCollection({version: 2, active: 0, boards: [startBoard('map', 'abcd1234')]}, () => 'x').boards;
+  assert.ok(M.isMap(map) && !M.populatedGoals(map).length);
+  assert.equal(M.isMap(startBoard('goal', '')), false);
+  assert.deepEqual(examples.map(item => item.start), ['goal', 'log', 'map']);
+});
+
+test('numbers still to be ticked off are not news', () => {
+  const post = {id: 'abcd1234/0:0', title: '1', doneAt: null, hasPhoto: 0};
+  assert.equal(S.isNews(post), false);
+  assert.ok(S.isNews({...post, doneAt: '2026-01-01T00:00:00.000Z'}) && S.isNews({...post, title: '러닝'}));
 });

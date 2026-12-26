@@ -10,6 +10,11 @@ import type {IconName} from '../../ui/icon';
 import {IconButton, T} from '../../ui/kit';
 import {useSheetOpen} from '../../ui/sheet';
 import {color, maxWidth} from '../../ui/theme';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {getBoards} from '../../lib/boards.ts';
+import {populatedGoals} from '../../lib/model.ts';
+import {session} from '../../lib/session';
+import {openStart} from '../../sheets/start';
 import {cloudStatus} from '../../lib/cloud.ts';
 import {useStore} from '../../lib/store.ts';
 
@@ -22,6 +27,7 @@ const tabs: {name: string; path: '/' | '/areas' | '/mates'; icon: IconName; labe
 export default function TabsLayout() {
   return (
     <View style={{flex: 1, backgroundColor: color.bg}}>
+      <FirstStart />
       <HandlePrompt />
       <TopBar />
       <Tabs tabBar={() => <TabBar />} screenOptions={{headerShown: false, sceneStyle: {backgroundColor: color.bg}}}>
@@ -29,6 +35,22 @@ export default function TabsLayout() {
       </Tabs>
     </View>
   );
+}
+
+// Shows the examples once, on a new phone with nothing on it. A signed-in user's boards may still be on their way from the cloud.
+const startKey = 'mandalart-mate-start-seen';
+function FirstStart() {
+  const {ready, user} = useStore(session);
+  useEffect(() => {
+    if (!ready || user) return;
+    void AsyncStorage.getItem(startKey).then(seen => {
+      if (seen) return;
+      void AsyncStorage.setItem(startKey, '1');
+      const {boards} = getBoards();
+      if (boards.length === 1 && !populatedGoals(boards[0]).length) openStart(true);
+    }).catch(() => {});
+  }, [ready, user]);
+  return null;
 }
 
 // Asks for an id once after signing in, when no other sheet (such as the cloud conflict question) is in the way.

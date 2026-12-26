@@ -2,7 +2,8 @@
 // `settings` was added in 1.2; the server keeps it when an older app saves boards without it.
 export type Goal = {text: string; doneAt: string | null; photo: string | null};
 export type Group = {block: number; main: Goal; actions: Goal[]};
-export type Settings = {theme: ThemeName; hidden: boolean; hiddenGoals: string[]}; // hidden from mates
+export type Settings = {theme: ThemeName; hidden: boolean; hiddenGoals: string[]; // hidden from mates
+  look?: 'map'}; // for sorting out ideas: nothing to complete, blocks joined to the centre
 export type Board = {version: 1; key: string; onboardingComplete: boolean; core: Goal; goals: Group[]; settings: Settings};
 export type Collection = {version: 2; active: number; boards: Board[]};
 export type Kind = 'core' | 'goal' | 'action';
@@ -39,6 +40,8 @@ export const themes = {
 };
 export type ThemeName = keyof typeof themes;
 export const themeName = (value: unknown): ThemeName => (typeof value === 'string' && Object.hasOwn(themes, value) ? value as ThemeName : 'pastel');
+export const isMap = (board: Board) => board.settings.look === 'map';
+export const wordsOf = (board: Board) => (isMap(board) ? {core: '가운데 주제', area: '갈래', action: '내용'} : {core: '중심 목표', area: '영역 목표', action: '실행 목표'});
 export const colorsOf = (board: Board) => themes[board.settings.theme].palettes;
 
 // Block (and cell) positions around the center, in area order.
@@ -143,7 +146,7 @@ export function nextGroupSlot(board: Board, groupIndex: number): string | null {
 export const boardName = (board: Board, index: number) => goalTitle(board.core) || '목표판 ' + (index + 1);
 export const groupLabel = (board: Board, index: number) => board.goals[index].main.text || '영역 ' + (index + 1);
 export function entryLabel(board: Board, entry: Entry) {
-  return entry.kind === 'core' ? '중심 목표' : entry.kind === 'goal' ? '영역 목표' : groupLabel(board, entry.groupIndex!);
+  return entry.kind === 'core' ? wordsOf(board).core : entry.kind === 'goal' ? wordsOf(board).area : groupLabel(board, entry.groupIndex!);
 }
 export const tintOf = (entry: Entry) => (entry.groupIndex === null ? 4 : groups[entry.groupIndex]);
 
@@ -151,7 +154,7 @@ const isGoal = (value: any) => Boolean(value) && typeof value.text === 'string';
 const cleanGoal = (goal: any): Goal => ({text: goal.text, doneAt: goal.doneAt || null, photo: goal.photo || null});
 
 function cleanSettings(value: any): Settings {
-  return {theme: themeName(value?.theme), hidden: value?.hidden === true,
+  return {theme: themeName(value?.theme), hidden: value?.hidden === true, ...(value?.look === 'map' ? {look: 'map' as const} : {}),
     hiddenGoals: Array.isArray(value?.hiddenGoals) ? [...new Set<string>(value.hiddenGoals.filter((id: unknown) => typeof id === 'string' && /^(?:core|[0-7]:(?:main|[0-7]))$/.test(id)))] : []};
 }
 
