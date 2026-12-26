@@ -1,15 +1,21 @@
 // Prepare and submit an App Store update: new version, what's new, screenshots, build, review details, submission.
-import {readdirSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
 import {api, APP, replaceScreenshots, sleep, versions} from './asc.mjs';
 
 const VERSION = process.env.VERSION ?? '1.0.1';
 const BUILD = process.env.BUILD ?? '14';
-const whatsNew = `• 칸을 꾹 눌러 끌면 위치를 바꿀 수 있어요
-• 칸을 누르면 완료, 수정, 사진, 숨기기를 한곳에서 할 수 있어요
-• 만다라트마다 색 테마 8가지를 고를 수 있어요
+const whatsNew = `• 만다라트를 목표, 기록, 정리 세 가지로 시작할 수 있어요
+• 기록: 운동처럼 반복하는 일을 사진과 날짜로 64칸에 채워요
+• 정리: 주제 하나에서 생각을 여덟 갈래로 펼쳐요
+• 칸을 누르면 메뉴가 열리고, 꾹 눌러 끌면 위치가 바뀌어요
+• 색 테마 8가지와 완료율, 갈래 선 표시를 고를 수 있어요
+• 요청과 좋아요를 모아 보는 알림이 생겼어요
 • 코드 대신 아이디로 메이트를 추가해요
 • 연결된 메이트에게 만다라트가 기본으로 공개되고, 만다라트나 칸마다 숨길 수 있어요`;
-const notes = `[개인 만다라트] 9×9 만다라트, 여러 만다라트, 목표 영역 체크리스트, 완료 기록, 사진 첨부는 로그인 없이 모두 사용할 수 있습니다(이 경우 기기에만 저장). 홈의 칸을 누르면 완료·수정 등의 메뉴가 열리고, 길게 눌러 끌면 위치가 바뀝니다.
+// The same text as on Google Play
+const description = readFileSync('docs/play-store.ko.md', 'utf8').split('**자세한 설명**')[1].split('\n| ')[0].trim()
+  .split('\n').map(line => line.replace(/^> ?/, '')).join('\n');
+const notes = `[개인 만다라트] 9×9 만다라트, 여러 만다라트, 목표 영역 체크리스트, 완료 기록, 사진 첨부는 로그인 없이 모두 사용할 수 있습니다(이 경우 기기에만 저장). 새 만다라트는 목표, 기록, 정리 예시 중에서 골라 시작합니다. 홈의 칸을 누르면 완료·수정 등의 메뉴가 열리고, 길게 눌러 끌면 위치가 바뀝니다.
 
 [클라우드 저장] 로그인하면 만다라트(사진 포함)가 서버에 자동 백업되고 같은 계정의 다른 기기와 동기화됩니다. 설정(톱니바퀴) > 클라우드 저장에서 확인할 수 있습니다.
 
@@ -29,16 +35,8 @@ const notes = `[개인 만다라트] 9×9 만다라트, 여러 만다라트, 목
 [계정 삭제 - 가이드라인 5.1.1(v)]
 설정(톱니바퀴) → "계정 삭제(탈퇴)". 서버의 만다라트·사진·메이트 정보를 즉시 삭제하고 Sign in with Apple 토큰을 해지합니다.`;
 
-// 1) the new version
-let list = await versions();
-let version = list.find(v => v.attributes.versionString === VERSION);
-if (!version) {
-  version = (await api('POST', '/v1/appStoreVersions', {data: {type: 'appStoreVersions',
-    attributes: {platform: 'IOS', versionString: VERSION, releaseType: 'AFTER_APPROVAL'},
-    relationships: {app: {data: {type: 'apps', id: APP}}}}})).data;
-  console.log('created version', VERSION);
-} else console.log('version exists', VERSION, version.attributes.appStoreState);
-if (['WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'].includes(version.attributes.appStoreState)) {
+async function withdraw(version) {
+  if (!['WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'].includes(version.attributes.appStoreState)) return;
   const subs = (await api('GET', `/v1/reviewSubmissions?filter[app]=${APP}&filter[platform]=IOS&limit=20`)).data
     .filter(s => s.attributes.state === 'WAITING_FOR_REVIEW');
   for (const s of subs) {
@@ -52,10 +50,34 @@ if (['WAITING_FOR_REVIEW', 'READY_FOR_REVIEW'].includes(version.attributes.appSt
   }
 }
 
+// 1) the new version
+let list = await versions();
+let version = list.find(v => v.attributes.versionString === VERSION);
+// Apple allows one unreleased version at a time: an earlier one still waiting is withdrawn and becomes this version.
+const waiting = version ? null : list.find(v => ['WAITING_FOR_REVIEW', 'READY_FOR_REVIEW', 'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY']
+  .includes(v.attributes.appStoreState));
+for (const v of list) console.log('found', v.attributes.versionString, v.attributes.appStoreState);
+if (!version && list.some(v => ['IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_APP_STORE'].includes(v.attributes.appStoreState))) {
+  throw new Error('an earlier version is in review or about to be released: leave it and run this again later');
+}
+if (waiting) {
+  await withdraw(waiting);
+  version = (await api('PATCH', `/v1/appStoreVersions/${waiting.id}`, {data: {type: 'appStoreVersions', id: waiting.id, attributes: {versionString: VERSION}}})).data;
+  console.log('renamed', waiting.attributes.versionString, 'to', VERSION);
+}
+if (!version) {
+  version = (await api('POST', '/v1/appStoreVersions', {data: {type: 'appStoreVersions',
+    attributes: {platform: 'IOS', versionString: VERSION, releaseType: 'AFTER_APPROVAL'},
+    relationships: {app: {data: {type: 'apps', id: APP}}}}})).data;
+  console.log('created version', VERSION);
+} else console.log('version exists', VERSION, version.attributes.appStoreState);
+await withdraw(version);
+
 // 2) what's new + screenshots for every localization (ko)
 const locs = (await api('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data;
 for (const loc of locs) {
-  await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, {data: {type: 'appStoreVersionLocalizations', id: loc.id, attributes: {whatsNew}}});
+  console.log('previous description', JSON.stringify(loc.attributes.description), 'keywords', loc.attributes.keywords);
+  await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, {data: {type: 'appStoreVersionLocalizations', id: loc.id, attributes: {whatsNew, description}}});
   console.log('whatsNew set', loc.attributes.locale);
   const dir = 'store-assets/app-store';
   const files = readdirSync(dir).filter(name => name.endsWith('.png')).sort().map(name => dir + '/' + name);
