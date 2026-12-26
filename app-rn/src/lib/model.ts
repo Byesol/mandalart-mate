@@ -4,6 +4,7 @@ export type Goal = {text: string; doneAt: string | null; photo: string | null};
 export type Group = {block: number; main: Goal; actions: Goal[]};
 export type Settings = {theme: ThemeName; hidden: boolean; hiddenGoals: string[]; // hidden from mates
   lines?: boolean; // blocks joined to the centre
+  log?: boolean; // 64 cells to fill, one each time something is done
   plain?: boolean}; // for sorting out ideas: no completion marks or percentage
 export type Board = {version: 1; key: string; onboardingComplete: boolean; core: Goal; goals: Group[]; settings: Settings};
 export type Collection = {version: 2; active: number; boards: Board[]};
@@ -42,7 +43,9 @@ export const themes = {
 export type ThemeName = keyof typeof themes;
 export const themeName = (value: unknown): ThemeName => (typeof value === 'string' && Object.hasOwn(themes, value) ? value as ThemeName : 'pastel');
 export const isPlain = (board: Board) => board.settings.plain === true;
-export const wordsOf = (board: Board) => (isPlain(board) ? {core: '가운데 주제', area: '갈래', action: '내용'} : {core: '중심 목표', area: '영역 목표', action: '실행 목표'});
+// Boards from before the setting existed are known by their numbered areas.
+export const isLog = (board: Board) => !isPlain(board) && (board.settings.log === true || board.goals.every(group => /^\d+~\d+$/.test(group.main.text)));
+export const wordsOf = (board: Board) => (isLog(board) ? {core: '기록 이름', area: '구간', action: '기록'} : isPlain(board) ? {core: '가운데 주제', area: '갈래', action: '내용'} : {core: '중심 목표', area: '영역 목표', action: '실행 목표'});
 export const colorsOf = (board: Board) => themes[board.settings.theme].palettes;
 
 // Block (and cell) positions around the center, in area order.
@@ -134,7 +137,8 @@ export function progress(board: Board) {
   const completed = entries.filter(entry => entry.goal.doneAt)
     .sort((a, b) => Date.parse(b.goal.doneAt!) - Date.parse(a.goal.doneAt!));
   const done = actions.filter(entry => entry.goal.doneAt).length;
-  return {total: actions.length, done, completed, percent: actions.length ? Math.round(done / actions.length * 100) : 0};
+  const total = isLog(board) ? 64 : actions.length;
+  return {total, done, completed, percent: total ? Math.round(done / total * 100) : 0};
 }
 
 export function nextGroupSlot(board: Board, groupIndex: number): string | null {
@@ -144,7 +148,7 @@ export function nextGroupSlot(board: Board, groupIndex: number): string | null {
   return index >= 0 ? groupIndex + ':' + index : null;
 }
 
-export const boardName = (board: Board, index: number) => goalTitle(board.core) || '목표판 ' + (index + 1);
+export const boardName = (board: Board, index: number) => goalTitle(board.core) || '만다라트 ' + (index + 1);
 export const groupLabel = (board: Board, index: number) => board.goals[index].main.text || '영역 ' + (index + 1);
 export function entryLabel(board: Board, entry: Entry) {
   return entry.kind === 'core' ? wordsOf(board).core : entry.kind === 'goal' ? wordsOf(board).area : groupLabel(board, entry.groupIndex!);
@@ -157,7 +161,7 @@ const cleanGoal = (goal: any): Goal => ({text: goal.text, doneAt: goal.doneAt ||
 function cleanSettings(value: any): Settings {
   return {theme: themeName(value?.theme), hidden: value?.hidden === true, 
     // The first version of the look saved one word for both
-    ...(value?.lines === true || value?.look === 'map' ? {lines: true} : {}), ...(value?.plain === true || value?.look === 'map' ? {plain: true} : {}),
+    ...(value?.lines === true || value?.look === 'map' ? {lines: true} : {}), ...(value?.log === true ? {log: true} : {}), ...(value?.plain === true || value?.look === 'map' ? {plain: true} : {}),
     hiddenGoals: Array.isArray(value?.hiddenGoals) ? [...new Set<string>(value.hiddenGoals.filter((id: unknown) => typeof id === 'string' && /^(?:core|[0-7]:(?:main|[0-7]))$/.test(id)))] : []};
 }
 

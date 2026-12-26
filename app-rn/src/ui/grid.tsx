@@ -158,7 +158,7 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
   const ghost = drag ? face(Math.floor(drag.cell / 9), drag.cell % 9) : null;
   const wrap = (node: ReactNode) => (onMove ? <GestureDetector gesture={gesture}>{node as any}</GestureDetector> : node);
   return wrap(
-    <View style={[styles.panel, {gap}]} accessibilityLabel="9×9 만다라트 목표판">
+    <View style={[styles.panel, {gap}]} accessibilityLabel="9×9 만다라트">
       {[0, 3, 6].map(row => (
         <View key={row} style={{flexDirection: 'row', gap}}>
           {[0, 1, 2].map(column => {

@@ -85,7 +85,7 @@ export function HandleForm({profile, autoFocus}: {profile: Profile; autoFocus?: 
       {!profile.handle && (
         <View style={styles.notice}>
           <Icon name="eye" size={18} color={color.accent} />
-          <T size={13.5} style={{flex: 1, lineHeight: 21}}>아이디를 정하면 연결된 모든 메이트에게 내 목표와 사진이 기본으로 공개돼요. 목표판이나 칸마다 언제든 숨길 수 있어요.</T>
+          <T size={13.5} style={{flex: 1, lineHeight: 21}}>아이디를 정하면 연결된 모든 메이트에게 내 목표와 사진이 기본으로 공개돼요. 만다라트나 칸마다 언제든 숨길 수 있어요.</T>
         </View>
       )}
     </>

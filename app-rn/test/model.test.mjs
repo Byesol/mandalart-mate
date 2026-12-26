@@ -111,9 +111,12 @@ test('login callback accepts only the app link with one server code', () => {
 
 test('the ways to start a board', () => {
   const log = startBoard('log', 'abcd1234');
-  assert.deepEqual(log.goals.flatMap(group => group.actions.map(goal => goal.text)), Array.from({length: 64}, (_, index) => String(index + 1)));
+  assert.ok(log.goals.every(group => group.actions.every(goal => !M.filled(goal))));
   assert.equal(M.progress(log).total, 64);
+  assert.deepEqual(log.goals.map(group => group.main.text).slice(0, 2), ['1~8', '9~16']);
   assert.equal(log.goals[7].main.text, '57~64');
+  assert.equal(M.progress(M.withGoal(log, '0:0', {text: '26/12/31', doneAt: '2026-12-31', photo: null})).percent, 2);
+  assert.ok(M.isLog({...log, settings: {...log.settings, log: undefined}}) && !M.isLog(startBoard('goal', '')));
   const [map] = M.normalizeCollection({version: 2, active: 0, boards: [startBoard('map', 'abcd1234')]}, () => 'x').boards;
   assert.ok(M.isPlain(map) && map.settings.lines && !M.populatedGoals(map).length);
   assert.equal(M.isPlain(startBoard('goal', '')), false);

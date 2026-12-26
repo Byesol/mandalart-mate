@@ -44,7 +44,7 @@ export function LoginButtons() {
 function openDeleteAccount() {
   openConfirm({
     title: '계정 삭제',
-    copy: '계정을 삭제하면 클라우드에 저장된 목표판과 사진, 아이디, 메이트 연결, 받은 좋아요가 서버에서 모두 지워지고 되돌릴 수 없어요. 이 기기에 저장된 목표판은 그대로 남아요.',
+    copy: '계정을 삭제하면 클라우드에 저장된 만다라트와 사진, 아이디, 메이트 연결, 받은 좋아요가 서버에서 모두 지워지고 되돌릴 수 없어요. 이 기기에 저장된 만다라트는 그대로 남아요.',
     label: '삭제', run: deleteAccount, done: '계정을 삭제했어요.', back: openSettings
   });
 }
@@ -84,14 +84,14 @@ function Settings() {
         </View>
         <Button left label="지금 동기화" disabled={busy} onPress={syncNow} style={{marginTop: 8}} />
       </> : <>
-        <T size={14} c={color.muted} style={{lineHeight: 22, marginBottom: 10}}>로그인하면 목표판이 클라우드에 자동으로 저장돼서, 앱을 다시 설치하거나 다른 기기에서도 그대로 불러올 수 있어요.</T>
+        <T size={14} c={color.muted} style={{lineHeight: 22, marginBottom: 10}}>로그인하면 만다라트가 클라우드에 자동으로 저장돼서, 앱을 다시 설치하거나 다른 기기에서도 그대로 불러올 수 있어요.</T>
         <LoginButtons />
       </>}
       <Group title="계정" />
       {user ? <>
         <Button left label="로그아웃" onPress={() => signOut().catch((error: Error) => toast(error.message))} />
         <Button left kind="danger" label="계정 삭제(탈퇴)" onPress={openDeleteAccount} style={{marginTop: 8}} />
-      </> : <T size={14} c={color.muted}>로그인하지 않아도 목표판은 이 기기에 저장돼요.</T>}
+      </> : <T size={14} c={color.muted}>로그인하지 않아도 만다라트는 이 기기에 저장돼요.</T>}
       <T size={12.5} c={color.subtle} style={{marginTop: 18, textAlign: 'center'}}>만다라트 메이트 {Constants.expoConfig?.version} · 문의 {contactEmail}</T>
     </Sheet>
   );

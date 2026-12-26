@@ -48,20 +48,20 @@ appId: io.github.byesol.mandalartmate
 - tapOn: '바다'
 - takeScreenshot: 02-themes
 - tapOn: {point: '50%,8%'}
-- scrollUntilVisible: {element: '새 목표판', direction: UP}
+- scrollUntilVisible: {element: '새 만다라트', direction: UP}
 - takeScreenshot: 03-home
 
 # A numbered board from the examples
-- tapOn: '새 목표판'
+- tapOn: '새 만다라트'
 - tapOn: '기록'
 - waitForAnimationToEnd: {timeout: 3000}
 - takeScreenshot: 03-start-log
 - tapOn: '이 판으로 시작'
 - inputText: 'Gym 64'
 - tapOn: '저장'
-- tapOn: '1~8 실행 목표 · 1'
-- tapOn: '완료하기'
-- assertVisible: '1~8 실행 목표 · 1 · 완료'
+- tapOn: {text: '1~8 기록 추가', index: 0}
+- tapOn: '저장'
+- assertVisible: '1~8 기록 · .* · 완료'
 - takeScreenshot: 03-log
 - tapOn: 'My best year'
 

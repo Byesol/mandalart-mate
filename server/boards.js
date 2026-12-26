@@ -27,7 +27,7 @@ export function publicBoards(doc) {
     if (hidden) return [];
     const secret = new Set(hiddenGoals);
     const shown = (id, goal, fallback) => (!secret.has(id) && titleOf(goal)) || fallback;
-    const title = shown('core', board.core, '목표판 ' + (index + 1));
+    const title = shown('core', board.core, '만다라트 ' + (index + 1));
     const goals = goalsOf(board).filter(([id]) => !secret.has(id)).map(([id, goal]) => {
       const group = id === 'core' ? null : Number(id[0]);
       return {id: fullId(board, id), title: titleOf(goal), board: title, tint: group === null ? 4 : blocks[group],
@@ -54,11 +54,11 @@ function changeTimes(previous, boards, now) {
 function validateCollection(collection) {
   if (!collection || collection.version !== 2 || !Array.isArray(collection.boards) ||
       collection.boards.length < 1 || collection.boards.length > 30) {
-    throw new HttpError(400, '목표판 데이터를 확인해 주세요.');
+    throw new HttpError(400, '만다라트 데이터를 확인해 주세요.');
   }
   const hashes = new Set();
   const check = goal => {
-    if (!goal || typeof goal !== 'object' || typeof goal.text !== 'string' || goal.text.length > 200) throw new HttpError(400, '목표판 데이터를 확인해 주세요.');
+    if (!goal || typeof goal !== 'object' || typeof goal.text !== 'string' || goal.text.length > 200) throw new HttpError(400, '만다라트 데이터를 확인해 주세요.');
     if (goal.photo === null || goal.photo === undefined) return;
     const match = typeof goal.photo === 'string' && /^cloud:([a-f0-9]{64})$/.exec(goal.photo);
     if (!match) throw new HttpError(400, '사진은 먼저 업로드해 주세요.');
@@ -68,12 +68,12 @@ function validateCollection(collection) {
     const {settings} = board ?? {};
     if (settings !== undefined && (!settings || !/^[a-z]{1,20}$/.test(settings.theme) || typeof settings.hidden !== 'boolean' ||
         !Array.isArray(settings.hiddenGoals) || settings.hiddenGoals.length > 73 || !settings.hiddenGoals.every(id => localGoal.test(id)))) {
-      throw new HttpError(400, '목표판 데이터를 확인해 주세요.');
+      throw new HttpError(400, '만다라트 데이터를 확인해 주세요.');
     }
-    if (!board || board.version !== 1 || !Array.isArray(board.goals) || board.goals.length !== 8) throw new HttpError(400, '목표판 데이터를 확인해 주세요.');
+    if (!board || board.version !== 1 || !Array.isArray(board.goals) || board.goals.length !== 8) throw new HttpError(400, '만다라트 데이터를 확인해 주세요.');
     check(board.core);
     for (const group of board.goals) {
-      if (!group || !Array.isArray(group.actions) || group.actions.length !== 8) throw new HttpError(400, '목표판 데이터를 확인해 주세요.');
+      if (!group || !Array.isArray(group.actions) || group.actions.length !== 8) throw new HttpError(400, '만다라트 데이터를 확인해 주세요.');
       check(group.main);
       group.actions.forEach(check);
     }
@@ -94,7 +94,7 @@ export function createBoards(db, bucket) {
     const hashes = validateCollection(data.collection);
     const pack = list => {
       const json = JSON.stringify({version: 2, active: Number.isInteger(data.collection.active) ? data.collection.active : 0, boards: list});
-      if (json.length > maxCollection) throw new HttpError(413, '목표판이 너무 커요.');
+      if (json.length > maxCollection) throw new HttpError(413, '만다라트가 너무 커요.');
       return json;
     };
     pack(data.collection.boards);
@@ -113,7 +113,7 @@ export function createBoards(db, bucket) {
       return {conflict: false, rev: rev + 1, updatedAt: now};
     });
     if (result.conflict) {
-      const error = new HttpError(409, '다른 기기에서 목표판이 바뀌었어요.');
+      const error = new HttpError(409, '다른 기기에서 만다라트가 바뀌었어요.');
       error.detail = result;
       throw error;
     }

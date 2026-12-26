@@ -32,7 +32,7 @@ export function mateBoards(posts: Post[], known: Friend['boards'] = []) {
   for (const post of posts) byKey.set(keyOf(post.id), [...(byKey.get(keyOf(post.id)) ?? []), post]);
   return [...byKey].sort(([a], [b]) => place(a) - place(b)).map(([key, items]) => ({
     key, posts: items, theme: known.find(board => board.key === key)?.theme,
-    title: items.find(post => localId(post.id) === 'core')?.title || items.find(post => post.board)?.board || '목표판'
+    title: items.find(post => localId(post.id) === 'core')?.title || items.find(post => post.board)?.board || '만다라트'
   }));
 }
 

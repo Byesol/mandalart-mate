@@ -23,21 +23,21 @@ function BoardMenu({boardKey, back}: {boardKey: string; back?: () => void}) {
   const name = M.boardName(board, index);
   const move = (step: -1 | 1) => () => { haptic('light'); moveBoard(boardKey, step).catch(() => toast('순서를 바꾸지 못했어요.')); };
   return (
-    <Sheet title={name} subtitle={`목표판 ${index + 1} / ${boards.length}`} footer={back && <Button label="뒤로" onPress={back} />}>
+    <Sheet title={name} subtitle={`만다라트 ${index + 1} / ${boards.length}`} footer={back && <Button label="뒤로" onPress={back} />}>
       <Tiles>
         <Tile icon="edit" label="이름 수정" onPress={() => openEditor('core')} />
         <Tile icon="palette" label="꾸미기" onPress={() => openThemes(() => openBoardMenu(back))} />
         {boards.length > 1 && <>
           <Tile icon="trash" label="삭제" tint={color.danger} onPress={() => openConfirm({
-            title: `"${name}" 목표판을 지울까요?`,
+            title: `"${name}" 만다라트를 지울까요?`,
             copy: '이 판의 목표와 완료 기록, 사진이 모두 삭제되고 되돌릴 수 없어요. 메이트에게도 더는 보이지 않아요.',
-            label: '삭제', run: () => deleteBoard(boardKey), done: '목표판을 지웠어요.', back: () => openBoardMenu(back)
+            label: '삭제', run: () => deleteBoard(boardKey), done: '만다라트를 지웠어요.', back: () => openBoardMenu(back)
           })} />
           <Tile icon="back" label="앞으로 옮기기" disabled={index === 0} onPress={move(-1)} />
           <Tile icon="chevron" label="뒤로 옮기기" disabled={index === boards.length - 1} onPress={move(1)} />
         </>}
       </Tiles>
-      <CheckLine checked={!board.settings.hidden} onChange={on => setHidden(boardKey, !on)} label="메이트에게 이 목표판 공개" style={{marginTop: 8}} />
+      <CheckLine checked={!board.settings.hidden} onChange={on => setHidden(boardKey, !on)} label="메이트에게 이 만다라트 공개" style={{marginTop: 8}} />
       <T size={13} c={color.muted} style={{lineHeight: 20}}>{hiddenNote(board)}</T>
     </Sheet>
   );
@@ -45,14 +45,14 @@ function BoardMenu({boardKey, back}: {boardKey: string; back?: () => void}) {
 
 function hiddenNote(board: Board) {
   const count = M.populatedGoals(board).filter(entry => board.settings.hiddenGoals.includes(entry.id)).length;
-  return board.settings.hidden ? '이 목표판은 메이트에게 전혀 보이지 않아요.' : count ? `${count}칸은 따로 숨겨져 있어요. 칸을 누르면 바꿀 수 있어요.` : '일부만 숨기려면 목표판에서 칸을 눌러 주세요.';
+  return board.settings.hidden ? '이 만다라트는 메이트에게 전혀 보이지 않아요.' : count ? `${count}칸은 따로 숨겨져 있어요. 칸을 누르면 바꿀 수 있어요.` : '일부만 숨기려면 만다라트에서 칸을 눌러 주세요.';
 }
 
 export const openVisibility = () => sheet.open(<Visibility />);
 function Visibility() {
   const {boards} = useBoards();
   return (
-    <Sheet title="내 목표판 공개" subtitle="체크한 목표판은 연결된 모든 메이트에게 보여요. 칸 하나만 숨기려면 홈에서 그 칸을 눌러 주세요.">
+    <Sheet title="내 만다라트 공개" subtitle="체크한 만다라트는 연결된 모든 메이트에게 보여요. 칸 하나만 숨기려면 홈에서 그 칸을 눌러 주세요.">
       <View style={styles.list}>
         {boards.map((board, index) => {
           const count = M.populatedGoals(board).filter(entry => board.settings.hiddenGoals.includes(entry.id)).length;
@@ -74,7 +74,7 @@ function Themes({boardKey, back}: {boardKey: string; back?: () => void}) {
     saveBoard(boardKey, current => ({...current, settings: {...current.settings, ...next}})).catch(() => toast('꾸미기를 저장하지 못했어요.'));
   };
   return (
-    <Sheet title="꾸미기" subtitle={`"${M.boardName(board, boards.indexOf(board))}" 목표판에 바로 적용돼요.`} footer={back && <Button label="뒤로" onPress={back} />}>
+    <Sheet title="꾸미기" subtitle={`"${M.boardName(board, boards.indexOf(board))}" 만다라트에 바로 적용돼요.`} footer={back && <Button label="뒤로" onPress={back} />}>
       <View style={[styles.list, {marginBottom: 14}]}>
         <CheckLine checked={!M.isPlain(board)} onChange={on => change({plain: !on})} label="완료율 표시" detail="완료 체크와 %" />
         <CheckLine checked={board.settings.lines === true} onChange={lines => change({lines})} label="갈래 선 표시" detail="가운데에서 8갈래로 연결" style={styles.divided} />

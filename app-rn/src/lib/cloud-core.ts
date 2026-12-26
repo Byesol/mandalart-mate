@@ -109,11 +109,11 @@ export function createCloud(deps: CloudDeps) {
     if (choice === 'remote') {
       if (!await applyRemote(remote)) return;
       save({...fresh, rev: remote.rev});
-      deps.notify(wasEmpty ? '클라우드에 저장된 목표판을 불러왔어요.' : '클라우드 목표판을 불러왔어요.');
+      deps.notify(wasEmpty ? '클라우드에 저장된 만다라트를 불러왔어요.' : '클라우드 만다라트를 불러왔어요.');
     } else {
       save({...fresh, dirty: true});
       await push(true, remote.rev);
-      deps.notify('이 기기의 목표판을 클라우드에 저장했어요.');
+      deps.notify('이 기기의 만다라트를 클라우드에 저장했어요.');
     }
   }
 

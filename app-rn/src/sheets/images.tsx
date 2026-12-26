@@ -169,7 +169,7 @@ function PickGoals({initial, initialPhotos = false}: {initial?: Set<string>; ini
       setBusy(false);
     }
   }
-  if (!goals.length) return <Sheet title="목표 고르기"><Note>목표판에 목표를 추가하면 이미지로 저장할 수 있어요.</Note></Sheet>;
+  if (!goals.length) return <Sheet title="목표 고르기"><Note>만다라트에 목표를 추가하면 이미지로 저장할 수 있어요.</Note></Sheet>;
   return (
     <Sheet title="목표 고르기" subtitle="선택한 목표만 이미지에 담겨요." footer={<>
       <Button label="취소" onPress={sheet.close} />

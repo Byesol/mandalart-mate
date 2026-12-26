@@ -35,7 +35,7 @@ export default function Areas() {
       </View>
       {!plain && <Progress percent={percent} />}
       <T size={12.8} c={color.muted} style={{marginTop: 7, marginBottom: 20}}>
-        {plain ? '내용을 누르면 고칠 수 있어요' : total ? `실행 목표 ${total}개 중 ${done}개 완료 · 동그라미를 누르면 완료` : '영역을 정하고 실행 목표를 추가해 보세요'}
+        {plain ? '내용을 누르면 고칠 수 있어요' : M.isLog(board) ? `64칸 중 ${done}칸 완료` : total ? `실행 목표 ${total}개 중 ${done}개 완료 · 동그라미를 누르면 완료` : '영역을 정하고 실행 목표를 추가해 보세요'}
       </T>
       {!M.filled(board.core) && (
         <Pressable accessibilityRole="button" onPress={() => openEditor('core')} style={[styles.add, styles.core]}>

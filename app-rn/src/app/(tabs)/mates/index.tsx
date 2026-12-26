@@ -29,7 +29,7 @@ export default function Mates() {
         <Title style={{marginBottom: 14}}>메이트</Title>
         <Panel>
           <T size={18} w={800} style={{marginBottom: 7}}>로그인하고 메이트와 함께해요</T>
-          <Note style={{marginBottom: 14}}>친구를 연결하고 서로의 목표판에 좋아요로 응원할 수 있어요. 로그인하면 목표판도 클라우드에 자동 저장돼요.</Note>
+          <Note style={{marginBottom: 14}}>친구를 연결하고 서로의 만다라트에 좋아요로 응원할 수 있어요. 로그인하면 만다라트도 클라우드에 자동 저장돼요.</Note>
           <LoginButtons />
         </Panel>
       </Screen>
@@ -77,7 +77,7 @@ export default function Mates() {
         <View style={styles.cards}>{friends.map(friend => <MateCard key={friend.code} friend={friend} boards={byFriend.get(friend.code)!} />)}</View>
       ) : (
         <Panel style={{marginBottom: 16, gap: 8}}>
-          <Note>메이트를 추가하면 서로의 목표판을 보고 좋아요로 응원할 수 있어요.</Note>
+          <Note>메이트를 추가하면 서로의 만다라트를 보고 좋아요로 응원할 수 있어요.</Note>
           <T size={13} c={color.muted} style={{lineHeight: 20}}>먼저 체험해 보려면 “추가”에서 아이디 <T size={13} w={700}>{demoName}</T>를 입력해 보세요.</T>
         </Panel>
       )}
@@ -102,7 +102,7 @@ export default function Mates() {
       {(feed.length > 0 || friends.length > 0) && (
         <View style={styles.heading}>
           <T size={16.8} w={800} accessibilityRole="header">최근 소식</T>
-          {friends.length > 0 && <Button icon="eye" label="내 목표판 공개" onPress={openVisibility} />}
+          {friends.length > 0 && <Button icon="eye" label="내 만다라트 공개" onPress={openVisibility} />}
         </View>
       )}
       {feed.length > 0 ? <Feed posts={feed} showName multiBoard={code => (byFriend.get(code)?.length ?? 0) > 1} /> :
@@ -118,11 +118,11 @@ function MateCard({friend, boards}: {friend: Friend; boards: {posts: Post[]; tit
     <Pressable accessibilityRole="button" onPress={() => router.push(`/mates/${friend.code}`)} style={({pressed}) => [styles.mate, pressed && {transform: [{scale: 0.98}]}]}>
       <View>
         <MiniBoard posts={boards[0]?.posts ?? []} theme={boards[0]?.theme} />
-        {boards.length > 1 && <View style={styles.count}><T size={11.2} w={700}>목표판 {boards.length}개</T></View>}
+        {boards.length > 1 && <View style={styles.count}><T size={11.2} w={700}>만다라트 {boards.length}개</T></View>}
       </View>
       <View style={{gap: 2}}>
         <T size={15.4} w={800} numberOfLines={1}>{friend.name}</T>
-        <T size={12.5} c={color.muted} numberOfLines={1}>{boards[0]?.title ?? '공개한 목표판 없음'}</T>
+        <T size={12.5} c={color.muted} numberOfLines={1}>{boards[0]?.title ?? '공개한 만다라트 없음'}</T>
         <T size={12.2} w={700} c={color.accent}>{count.total ? `완료 ${count.done} / ${count.total}` : '공개한 목표 없음'}</T>
       </View>
     </Pressable>

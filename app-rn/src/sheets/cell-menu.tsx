@@ -51,7 +51,7 @@ function CellMenu({boardKey, id}: {boardKey: string; id: string}) {
   }
   function toggleHidden() {
     if (board!.settings.hidden) {
-      toast('목표판 전체가 숨겨져 있어요. 여기서 먼저 공개해 주세요.');
+      toast('만다라트 전체가 숨겨져 있어요. 여기서 먼저 공개해 주세요.');
       return openBoardMenu(back);
     }
     saveBoard(boardKey, current => M.withHidden(current, id, !secret)).then(() => {

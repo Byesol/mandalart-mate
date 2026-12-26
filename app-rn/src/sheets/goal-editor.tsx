@@ -4,6 +4,7 @@ import {getBoards, saveGoal} from '../lib/boards.ts';
 import * as M from '../lib/model.ts';
 import type {Board, Entry} from '../lib/model.ts';
 import {choosePhoto} from '../lib/photo.ts';
+import {doneMessage, logTitle} from '../lib/toggle.ts';
 import {Button, CheckLine, ErrorText, T} from '../ui/kit';
 import {Sheet, sheet} from '../ui/sheet';
 import {color, fonts} from '../ui/theme';
@@ -23,7 +24,10 @@ function GoalEditor({board, entry, subtitle}: {board: Board; entry: Entry; subti
   const plain = M.isPlain(board);
   const words = M.wordsOf(board);
   const [text, setText] = useState(goal.text);
-  const [done, setDone] = useState(Boolean(goal.doneAt));
+  const log = M.isLog(board);
+  // Filling a cell of a log means it was done
+  const record = log && kind === 'action' && !M.filled(goal);
+  const [done, setDone] = useState(Boolean(goal.doneAt) || record);
   const [photo, setPhoto] = useState(goal.photo);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,14 +48,14 @@ function GoalEditor({board, entry, subtitle}: {board: Board; entry: Entry; subti
 
   async function save() {
     if (busy) return;
-    const title = text.trim();
-    if (!title && !photo) return setError('목표 이름을 입력하거나 사진을 넣어 주세요.');
+    const title = text.trim() || (record ? logTitle() : '');
+    if (!title && !photo) return setError('이름을 입력하거나 사진을 넣어 주세요.');
     setBusy(true);
     sheet.lock(true);
     try {
       await saveGoal(boardKey, id, current => ({text: title, doneAt: done ? current.doneAt ?? new Date().toISOString() : null, photo}));
       sheet.close();
-      toast(done && !goal.doneAt ? '목표를 완료했어요!' : plain ? '저장했어요.' : '목표를 저장했어요.');
+      toast(done && !goal.doneAt ? doneMessage(boardKey) : '저장했어요.');
     } catch {
       setError('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.');
       setBusy(false);
@@ -61,15 +65,15 @@ function GoalEditor({board, entry, subtitle}: {board: Board; entry: Entry; subti
 
   return (
     <Sheet title={type + (M.filled(goal) ? ' 편집' : ' 추가')} subtitle={subtitle} footer={<>
-      {M.filled(goal) && <Button label="목표 삭제" kind="danger" style={{marginRight: 'auto'}} disabled={busy} onPress={() => openConfirm({
-        title: '이 목표를 지울까요?', copy: '목표의 완료 기록과 인증 사진도 함께 삭제돼요.', label: '삭제',
-        run: () => saveGoal(boardKey, id, M.emptyGoal), done: '목표를 지웠어요.', back: () => openEditor(id)
+      {M.filled(goal) && <Button label="삭제" kind="danger" style={{marginRight: 'auto'}} disabled={busy} onPress={() => openConfirm({
+        title: '이 칸을 비울까요?', copy: '내용과 완료 기록, 사진이 함께 삭제돼요.', label: '삭제',
+        run: () => saveGoal(boardKey, id, M.emptyGoal), done: '칸을 비웠어요.', back: () => openEditor(id)
       })} />}
       <Button label="취소" disabled={busy} onPress={sheet.close} />
       <Button label="저장" kind="primary" disabled={busy} onPress={save} />
     </>}>
-      <T size={14} w={700} style={{marginBottom: 7}}>{plain ? '내용' : '목표 이름'}</T>
-      <Input value={text} onChangeText={setText} label="목표 이름" placeholder={plain ? '짧게 적어 보세요' : '목표 또는 사진 제목'} maxLength={M.maxText} autoFocus={!goal.photo} onSubmit={save} />
+      <T size={14} w={700} style={{marginBottom: 7}}>{plain || log ? '내용' : '목표 이름'}</T>
+      <Input value={text} onChangeText={setText} label="목표 이름" placeholder={record ? `비워 두면 ${logTitle()}` : plain || log ? '짧게 적어 보세요' : '목표 또는 사진 제목'} maxLength={M.maxText} autoFocus={!goal.photo} onSubmit={save} />
       {!plain && <CheckLine checked={done} onChange={setDone} label="완료했어요" />}
       {photo ? <Image source={{uri: photo}} style={styles.preview} resizeMode="contain" accessibilityLabel="인증 사진 미리보기" /> : null}
       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: plain ? 12 : 0}}>
@@ -77,7 +81,7 @@ function GoalEditor({board, entry, subtitle}: {board: Board; entry: Entry; subti
         <Button label="카메라" icon="camera" disabled={busy} onPress={() => pick('camera')} />
         {photo ? <Button label="사진 제거" disabled={busy} onPress={() => setPhoto(null)} /> : null}
       </View>
-      <T size={13} c={color.muted} style={{marginTop: plain ? 12 : 9}}>사진을 넣으면 목표판 칸에 바로 보여요.</T>
+      <T size={13} c={color.muted} style={{marginTop: plain ? 12 : 9}}>사진을 넣으면 만다라트 칸에 바로 보여요.</T>
       <ErrorText>{error}</ErrorText>
     </Sheet>
   );

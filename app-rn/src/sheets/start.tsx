@@ -1,7 +1,7 @@
 // Choosing how a new board starts. One example at a time, large enough to read.
 import {useRef, useState} from 'react';
 import type {ComponentRef} from 'react';
-import {ScrollView, useWindowDimensions, View} from 'react-native';
+import {Image, ScrollView, useWindowDimensions, View} from 'react-native';
 import {addBoard, getBoards, maxBoards, replaceEmptyBoard} from '../lib/boards.ts';
 import {examples, startBoard} from '../lib/examples.ts';
 import {Grid} from '../ui/grid';
@@ -11,10 +11,11 @@ import {color} from '../ui/theme';
 import {toast} from '../ui/toast';
 import {openEditor} from './goal-editor';
 
+const logPicture = require('../../assets/example-log.jpg');
 const noop = () => {};
 // On the very first launch the board that is already there is empty and gets used.
 export function openStart(first = false) {
-  if (!first && getBoards().boards.length >= maxBoards) return toast(`목표판은 ${maxBoards}개까지 만들 수 있어요.`);
+  if (!first && getBoards().boards.length >= maxBoards) return toast(`만다라트는 ${maxBoards}개까지 만들 수 있어요.`);
   sheet.open(<StartSheet first={first} />);
 }
 
@@ -34,7 +35,7 @@ function StartSheet({first}: {first: boolean}) {
       await (first ? replaceEmptyBoard(key => startBoard(start, key)) : addBoard(key => startBoard(start, key)));
       openEditor('core');
     } catch {
-      toast('새 목표판을 만들지 못했어요.');
+      toast('새 만다라트를 만들지 못했어요.');
       setBusy(false);
     }
   }
@@ -52,7 +53,8 @@ function StartSheet({first}: {first: boolean}) {
         onMomentumScrollEnd={event => setIndex(Math.min(2, Math.max(0, Math.round(event.nativeEvent.contentOffset.x / page))))}>
         {examples.map(item => (
           <View key={item.start} accessible accessibilityLabel={item.tab + ' 예시 그림'} pointerEvents="none" style={{width: page, alignItems: 'center'}}>
-            <View style={{width}}><Grid readonly board={item.board} width={width} onPress={noop} /></View>
+            <View style={{width}}>{item.board ? <Grid readonly board={item.board} width={width} onPress={noop} /> :
+              <Image source={logPicture} style={{width, height: width * 1136 / 1065, borderRadius: 13}} />}</View>
           </View>
         ))}
       </ScrollView>

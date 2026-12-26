@@ -10,7 +10,7 @@ import {T} from './kit';
 import {color} from './theme';
 import {toast} from './toast';
 
-const select = (index: number) => selectBoard(index).then(() => true, () => { toast('목표판을 바꾸지 못했어요.'); return false; });
+const select = (index: number) => selectBoard(index).then(() => true, () => { toast('만다라트를 바꾸지 못했어요.'); return false; });
 
 export function BoardRail() {
   const {boards, active} = useBoards();
@@ -22,7 +22,7 @@ export function BoardRail() {
   useEffect(show, [key]);
   return (
     <View style={{flexDirection: 'row', gap: 8, marginHorizontal: -4}}>
-      <Pressable accessibilityRole="button" accessibilityLabel="새 목표판" style={styles.item} onPress={() => openStart()}>
+      <Pressable accessibilityRole="button" accessibilityLabel="새 만다라트" style={styles.item} onPress={() => openStart()}>
         <View style={styles.ring}><View style={[styles.circle, {backgroundColor: color.accent}]}><Icon name="plus" size={21} stroke={2.4} color="#121212" /></View></View>
         <T size={12.2} w={700}>새 판</T>
       </Pressable>
@@ -31,7 +31,7 @@ export function BoardRail() {
           const on = index === active;
           return (
             <Pressable key={board.key} onLayout={event => { places.current.set(board.key, event.nativeEvent.layout.x); if (on) show(); }}
-              accessibilityRole="button" accessibilityState={{selected: on}} accessibilityHint={on ? '누르면 목표판 메뉴를 열어요' : undefined}
+              accessibilityRole="button" accessibilityState={{selected: on}} accessibilityHint={on ? '누르면 만다라트 메뉴를 열어요' : undefined}
               accessibilityLabel={M.boardName(board, index) + (board.settings.hidden ? ', 메이트에게 숨김' : '')} style={styles.item}
               onPress={() => { if (on) openBoardMenu(); else void select(index); }}
               onLongPress={() => { void select(index).then(ok => { if (ok) openBoardMenu(); }); }}>

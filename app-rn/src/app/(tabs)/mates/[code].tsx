@@ -38,7 +38,7 @@ export default function Mate() {
       <BackButton label="메이트" to="/mates" />
       <Title>{friend.name}님의 만다라트</Title>
       <T size={13.5} c={color.muted} style={{marginTop: 4, marginBottom: 13}}>
-        {boards.length > 1 ? `목표판 ${boards.length}개 · ` : ''}{count.total ? `실행 목표 ${count.total}개 중 ${count.done}개 완료` : '아직 공개한 실행 목표가 없어요'}
+        {boards.length > 1 ? `만다라트 ${boards.length}개 · ` : ''}{count.total ? `실행 목표 ${count.total}개 중 ${count.done}개 완료` : '아직 공개한 실행 목표가 없어요'}
       </T>
       {boards.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow: 0, marginBottom: 13}} contentContainerStyle={{gap: 7}}>
@@ -53,7 +53,7 @@ export default function Mate() {
         <T size={13} c={color.muted} style={{marginTop: 9, marginHorizontal: 3}}>칸을 누르면 자세히 보고 좋아요를 누를 수 있어요.</T>
       </> : <Panel><Note>아직 나에게 공개한 목표가 없어요.</Note></Panel>}
       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 13, marginBottom: 18}}>
-        <Button icon="eye" label="내 목표판 공개" onPress={openVisibility} />
+        <Button icon="eye" label="내 만다라트 공개" onPress={openVisibility} />
         <Button label="연결 해제" onPress={() => openConfirm({
           title: '메이트 연결 해제', copy: '연결을 끊으면 서로의 목표와 사진이 더는 보이지 않아요. 나중에 다시 요청할 수 있어요.', label: '연결 해제',
           run: async () => { await mateAction('remove', {code}); router.navigate('/mates'); }, done: '메이트 연결을 해제했어요.'
