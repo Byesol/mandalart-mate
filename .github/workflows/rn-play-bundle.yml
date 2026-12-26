@@ -1,14 +1,15 @@
-# Builds the .aab for Google Play, signed with the existing upload key. It does not upload to Play:
+# Builds the .aab for Google Play when `release-play` is pushed, signed with the upload key kept in Google Secret Manager.
+# Google trusts only this repository and branch, so no key is stored on GitHub. It does not upload to Play:
 # download the "play-bundle" artifact and add it to a release in Play Console.
 # Raise android.versionCode in app-rn/app.config.ts first: Play refuses a number it has already seen.
 name: RN Play bundle
 on:
-  workflow_dispatch:
   push:
-    # Only commits whose message contains [play]
+    branches: [release-play]
 
 permissions:
   contents: read
+  id-token: write
 
 defaults:
   run:
@@ -16,25 +17,30 @@ defaults:
 
 jobs:
   bundle:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[play]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       UPLOAD_CERT_SHA256: D8:D9:E2:20:89:9F:B0:28:E3:91:68:27:14:D7:6E:30:08:C0:F9:8A:13:E1:B0:1C:9D:45:E4:3C:1D:8E:28:FC
     steps:
       - uses: actions/checkout@v5
-      - name: Write the upload key and check that it is the right one
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/194408282768/locations/global/workloadIdentityPools/github/providers/mandalart-mate
+          service_account: play-release@mandalart-mate-515804.iam.gserviceaccount.com
+      - name: Read the upload key and check that it is the right one
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo '::error::Add the ANDROID_UPLOAD_KEYSTORE_BASE64 and ANDROID_UPLOAD_PASSWORD secrets first.'; exit 1
-          fi
           umask 077
-          printf '%s' "$KEYSTORE" | base64 -di > "$RUNNER_TEMP/upload.jks"
-          keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass:env PASSWORD -alias upload | grep -qF "$UPLOAD_CERT_SHA256" ||
-            { echo '::error::This is not the registered upload key, or the password is wrong.'; exit 1; }
+          read_secret() { gcloud secrets versions access latest --project=mandalart-mate-515804 --secret="$1" --out-file="$2"; }
+          read_secret android-upload-keystore "$RUNNER_TEMP/upload.jks"
+          read_secret android-upload-password "$RUNNER_TEMP/upload.txt"
+          export PASSWORD="$(tr -d '\r\n' < "$RUNNER_TEMP/upload.txt")"
+          echo "::add-mask::$PASSWORD"
+          printf '%s' "$PASSWORD" > "$RUNNER_TEMP/upload.txt"
+          check() { keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass:env PASSWORD -alias upload 2>/dev/null | grep -qF "$UPLOAD_CERT_SHA256"; }
+          if ! check; then # it may have been saved as base64 text
+            base64 -di "$RUNNER_TEMP/upload.jks" > "$RUNNER_TEMP/decoded.jks" && mv "$RUNNER_TEMP/decoded.jks" "$RUNNER_TEMP/upload.jks"
+            check || { echo '::error::This is not the registered upload key, or the password is wrong.'; exit 1; }
+          fi
       - uses: actions/setup-node@v5
         with: {node-version: 24, cache: npm, cache-dependency-path: app-rn/package-lock.json}
       - uses: actions/setup-java@v5
@@ -45,15 +51,15 @@ jobs:
       - name: Build the signed bundle
         env:
           MANDALART_UPLOAD_STORE_FILE: ${{ runner.temp }}/upload.jks
-          MANDALART_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
         run: |
+          export MANDALART_UPLOAD_STORE_PASSWORD="$(cat "$RUNNER_TEMP/upload.txt")"
           cd android
           # Plugin downloads fail now and then
           for try in 1 2 3; do ./gradlew help -q --no-daemon && break; sleep 20; done
           ./gradlew :app:bundleRelease --no-daemon --console=plain
           keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -F "$UPLOAD_CERT_SHA256"
       - if: always()
-        run: rm -f "$RUNNER_TEMP/upload.jks"
+        run: rm -f "$RUNNER_TEMP"/upload.* "$RUNNER_TEMP/decoded.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: play-bundle

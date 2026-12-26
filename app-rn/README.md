@@ -42,7 +42,7 @@ npm run web
 배포 전에 `app.config.ts`의 `buildNumber`와 `versionCode`를 올립니다.
 
 - **TestFlight:** GitHub Actions의 **RN TestFlight upload**를 실행하거나 `release-build-rn` 브랜치에 푸시합니다. 기존 `ASC_*` Secrets를 그대로 씁니다. (`release-build` 브랜치는 이전 Capacitor 앱을 올립니다.)
-- **Google Play:** GitHub Actions의 **RN Play bundle**을 실행하거나 커밋 메시지에 `[play]`를 넣어 푸시합니다. 기존 업로드 키로 서명된 `play-bundle`을 내려받아 Play Console에 올립니다. Secrets `ANDROID_UPLOAD_KEYSTORE_BASE64`(jks 파일을 base64로 바꾼 값)와 `ANDROID_UPLOAD_PASSWORD`가 필요합니다. PC에서 직접 만들려면 아래처럼 하며, 키를 지정하지 않으면 서명되지 않은 파일이 나옵니다.
+- **Google Play:** `release-play` 브랜치에 푸시하면 **RN Play bundle**이 Secret Manager의 업로드 키로 서명한 `play-bundle`을 만듭니다. 내려받아 Play Console에 올립니다. 등록 문구와 답변은 `docs/play-store.ko.md`에 있습니다. PC에서 직접 만들려면 아래처럼 하며, 키를 지정하지 않으면 서명되지 않은 파일이 나옵니다.
 
 ```sh
 export MANDALART_UPLOAD_STORE_FILE=/경로/mandalart-upload.jks MANDALART_UPLOAD_STORE_PASSWORD=...
