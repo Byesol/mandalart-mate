@@ -98,7 +98,19 @@ appId: io.github.byesol.mandalartmate
 
 - tapOn: '저장·공유'
 # The system sheet covers the app
-- extendedWaitUntil: {notVisible: '이미지 미리보기', timeout: 15000}
+- runFlow:
+    when: {platform: Android}
+    commands:
+      - extendedWaitUntil: {notVisible: '이미지 미리보기', timeout: 15000}
+# On an iPhone it covers only the lower part, so the app may still be listed behind it: then the sheet itself must be there
+- runFlow:
+    when: {platform: iOS}
+    commands:
+      - waitForAnimationToEnd: {timeout: 6000}
+      - runFlow:
+          when: {visible: '이미지 미리보기'}
+          commands:
+            - extendedWaitUntil: {visible: '만다라트-공유-목표.*|복사|Copy|Reminders|View More', timeout: 15000}
 - waitForAnimationToEnd: {timeout: 4000}
 - takeScreenshot: 08-share
 

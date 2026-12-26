@@ -65,6 +65,8 @@ jobs:
           # Only when Maestro itself did not start, before the app was opened, is it worth another try
           walk || { grep -q 'iOS driver not ready in time' walk.txt && xcrun simctl shutdown "$SIMULATOR" && xcrun simctl boot "$SIMULATOR" && xcrun simctl bootstatus "$SIMULATOR" && walk; } || {
             xcrun simctl io "$SIMULATOR" screenshot failed.png
+            # What Maestro could see at that moment
+            maestro --device "$SIMULATOR" hierarchy 2>/dev/null | grep -E '"(text|accessibilityText|title)" *: *"[^"]' | sort -u | head -80 || true
             xcrun simctl spawn "$SIMULATOR" log show --last 5m --predicate 'process == "app"' > log.txt; exit 1; }
       - name: Print small screenshots into the log
         if: always()
