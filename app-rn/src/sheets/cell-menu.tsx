@@ -61,13 +61,13 @@ function CellMenu({boardKey, id}: {boardKey: string; id: string}) {
     }, () => toast('공개 설정을 저장하지 못했어요.'));
   }
 
-  const map = M.isMap(board);
+  const plain = M.isPlain(board);
   const place = M.entryLabel(board, entry);
   return (
-    <Sheet title={M.goalTitle(goal)} subtitle={[place, !map && goal.doneAt && M.shortDate(goal.doneAt) + ' 완료', unseen && '메이트에게 숨김'].filter(Boolean).join(' · ')}>
+    <Sheet title={M.goalTitle(goal)} subtitle={[place, !plain && goal.doneAt && M.shortDate(goal.doneAt) + ' 완료', unseen && '메이트에게 숨김'].filter(Boolean).join(' · ')}>
       {goal.photo ? <Image source={{uri: goal.photo}} style={{width: '100%', height: 170, borderRadius: 12, backgroundColor: color.bg, marginBottom: 10}}
         resizeMode="contain" accessibilityLabel="인증 사진" /> : null}
-      {!map && <Button kind={goal.doneAt ? 'secondary' : 'primary'} icon="check" label={goal.doneAt ? '완료 취소' : '완료하기'} style={{minHeight: 54, borderRadius: 14, marginBottom: 8}}
+      {!plain && <Button kind={goal.doneAt ? 'secondary' : 'primary'} icon="check" label={goal.doneAt ? '완료 취소' : '완료하기'} style={{minHeight: 54, borderRadius: 14, marginBottom: 8}}
         onPress={() => { sheet.close(); void toggleGoal(boardKey, id); }} />}
       <Tiles>
         <Tile icon="edit" label="수정" onPress={() => openEditor(id)} />

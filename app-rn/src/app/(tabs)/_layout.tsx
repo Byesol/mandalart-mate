@@ -3,6 +3,7 @@ import {Tabs, usePathname, useRouter} from 'expo-router';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useMates, useUnread} from '../../lib/mates.ts';
+import {openAlerts} from '../../sheets/alerts';
 import {openHandle} from '../../sheets/mates';
 import {openSettings} from '../../sheets/settings';
 import {Icon} from '../../ui/icon';
@@ -72,6 +73,7 @@ function HandlePrompt() {
 
 function TopBar() {
   const insets = useSafeAreaInsets();
+  const unread = useUnread();
   return (
     <View style={{paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: '#262626', backgroundColor: color.bg}}>
       <View style={styles.bar}>
@@ -80,6 +82,10 @@ function TopBar() {
           <View style={[styles.dot, {opacity: 0.58}]} /><View style={styles.dot} />
         </View>
         <T size={15.5} w={800} tight={0.045} style={{flex: 1}}>만다라트 메이트</T>
+        <View>
+          <IconButton icon="bell" label={'알림' + (unread ? `, 새 알림 ${unread}개` : '')} onPress={openAlerts} />
+          {unread > 0 && <View pointerEvents="none" style={styles.badge}><T allowFontScaling={false} size={10.2} w={800} c="#fff">{unread > 9 ? '9+' : unread}</T></View>}
+        </View>
         <IconButton icon="settings" label="설정" onPress={openSettings} />
       </View>
     </View>
@@ -90,18 +96,15 @@ function TabBar() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const path = usePathname();
-  const unread = useUnread();
   return (
     <View accessibilityRole="tablist" style={[styles.tabs, {paddingBottom: insets.bottom + 4}]}>
       {tabs.map(tab => {
         const on = tab.path === '/' ? path === '/' : path.startsWith(tab.path);
-        const badge = tab.name === 'mates' && unread > 0;
         return (
           <Pressable key={tab.name} accessibilityRole="tab" accessibilityState={{selected: on}}
-            accessibilityLabel={tab.label + (badge ? `, 새 소식 ${unread}개` : '')} onPress={() => router.navigate(tab.path)} style={styles.tab}>
+            accessibilityLabel={tab.label} onPress={() => router.navigate(tab.path)} style={styles.tab}>
             <View style={[styles.tabIcon, on && {backgroundColor: color.selected}]}>
               <Icon name={tab.icon} size={18} color={on ? '#121212' : color.muted} />
-              {badge && <View style={styles.badge}><T allowFontScaling={false} size={10.2} w={800} c="#fff">{unread > 9 ? '9+' : unread}</T></View>}
             </View>
             <T size={12} w={700} c={on ? color.ink : color.muted} maxFontSizeMultiplier={1.15}>{tab.label}</T>
           </Pressable>

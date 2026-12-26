@@ -67,8 +67,9 @@ type GridProps = {board: Board; readonly?: boolean; width?: number; onPress: (id
 export const Grid = memo(function Grid({board, readonly = false, width: given, onPress, source, onMove, onDragging}: GridProps) {
   const content = useContentWidth();
   const total = given ?? content;
-  const map = M.isMap(board);
-  const gap = map ? 12 : 4;
+  const {lines} = board.settings;
+  const plain = M.isPlain(board);
+  const gap = lines ? 12 : 4;
   // Whole device pixels keep every gap the same width: panel (6 each side), 2 block gaps, blocks with 1px lines.
   const width = PixelRatio.roundToNearestPixel(((total - 12 - gap * 2) / 3 - 4) / 3 - 0.2);
   const height = PixelRatio.roundToNearestPixel(width * 1.08);
@@ -152,7 +153,7 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
   const toneOf = (id: string): Tone => (!from ? null : id === from ? 'source' : drag?.to === id ? 'target' : M.canSwap(from, id) ? null : 'off');
   const face = (block: number, position: number) => {
     const entry = M.boardCell(board, block, position);
-    return {entry, goal: map && entry.goal.doneAt ? {...entry.goal, doneAt: null} : entry.goal, kind: entry.kind, width, height, background: palettes[block === 4 ? position : block][entry.kind === 'action' ? 1 : 0]};
+    return {entry, goal: plain && entry.goal.doneAt ? {...entry.goal, doneAt: null} : entry.goal, kind: entry.kind, width, height, background: palettes[block === 4 ? position : block][entry.kind === 'action' ? 1 : 0]};
   };
   const ghost = drag ? face(Math.floor(drag.cell / 9), drag.cell % 9) : null;
   const wrap = (node: ReactNode) => (onMove ? <GestureDetector gesture={gesture}>{node as any}</GestureDetector> : node);
@@ -175,7 +176,7 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
           })}
         </View>
       ))}
-      {map && M.groups.map(block => {
+      {lines && M.groups.map(block => {
         // A short coloured line from the centre block to each block around it
         const [across, down] = [block % 3 - 1, Math.floor(block / 3) - 1];
         const length = (across && down ? gap * 1.42 : gap) + 6;

@@ -41,10 +41,21 @@ export function stats(posts: Post[]) {
   return {total: actions.length, done: actions.filter(post => post.doneAt).length};
 }
 
+// The bell: requests to answer first, then what happened, newest first.
+export type Alert = {kind: 'like'; time: string; item: Received} | {kind: 'joined'; time: string; friend: Friend} | {kind: 'done'; time: string; post: Post};
+export function alertsOf(data: MateState): Alert[] {
+  return [
+    ...data.received.flatMap(item => (item.cheerAt ? [{kind: 'like' as const, time: item.cheerAt, item}] : [])),
+    ...data.connections.flatMap(friend => (friend.status === 'accepted' && friend.acceptedAt ? [{kind: 'joined' as const, time: friend.acceptedAt, friend}] : [])),
+    ...data.posts.flatMap(post => (post.doneAt && isAction(post.id) ? [{kind: 'done' as const, time: post.doneAt, post}] : []))
+  ].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 30);
+}
+
 export function unreadCount(data: MateState | null, seen: string) {
   if (!data) return 0;
   return data.connections.filter(friend => friend.status === 'pending' && !friend.outgoing).length +
-    data.received.filter(item => item.cheerAt && item.cheerAt > seen).length;
+    data.received.filter(item => item.cheerAt && item.cheerAt > seen).length +
+    data.connections.filter(friend => friend.status === 'accepted' && friend.outgoing && friend.acceptedAt && friend.acceptedAt > seen).length;
 }
 
 // Same rule as server/mates.js. The nickname is the id mates search for.

@@ -13,7 +13,7 @@ export function numbered(board: Board): Board {
 }
 export function startBoard(start: Start, key: string): Board {
   const board = M.createBoard(key);
-  return start === 'log' ? numbered(board) : start === 'map' ? {...board, settings: {...board.settings, look: 'map'}} : board;
+  return start === 'log' ? numbered(board) : start === 'map' ? {...board, settings: {...board.settings, lines: true, plain: true}} : board;
 }
 
 function sample(core: string, areas: Area[], done: string[] = []): Board {
@@ -40,5 +40,5 @@ export const examples: {start: Start; tab: string; copy: string; board: Board}[]
     ['공부', '책 월 2권', '영어 10분', '강의 듣기'], ['관계', '부모님 전화', '친구 만나기', '편지 쓰기'], ['돈', '가계부', '월 30% 저축', '구독 정리'], ['취미', '기타 연습', '사진 찍기', '요리']
   ], ['주 3회 러닝', '물 2L', '아침 먹기', '12시 전 취침', '감사 일기', '산책', '영어 10분', '부모님 전화', '가계부', '스트레칭'])},
   {start: 'log', tab: '기록', copy: '한 번 할 때마다 한 칸씩, 64칸을 채워요.', board: logged(29)},
-  {start: 'map', tab: '정리', copy: '주제 하나에서 생각을 여덟 갈래로 펼쳐요.', board: {...mapped, settings: {...mapped.settings, look: 'map'}}}
+  {start: 'map', tab: '정리', copy: '주제 하나에서 생각을 여덟 갈래로 펼쳐요.', board: {...mapped, settings: {...mapped.settings, lines: true, plain: true}}}
 ];

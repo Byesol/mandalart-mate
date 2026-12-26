@@ -73,7 +73,7 @@ function BoardImage({board}: {board: Board}) {
           <View key={block} style={{width: px(372), height: px(372), borderRadius: px(13), padding: px(4), flexDirection: 'row', flexWrap: 'wrap', gap: px(2), backgroundColor: palette[2]}}>
             {palettes.map((_, position) => {
               const {goal, kind} = M.boardCell(board, block, position);
-              const done = goal.doneAt && !M.isMap(board);
+              const done = goal.doneAt && !M.isPlain(board);
               const tile = palettes[block === 4 ? position : block];
               const background = kind === 'core' ? palettes[4][0] : !M.filled(goal) ? '#252528' : tile[kind === 'goal' ? 0 : 1];
               return (

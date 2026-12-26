@@ -17,7 +17,7 @@ export default function Areas() {
   const {boards, active} = useBoards();
   const board = boards[active];
   const {total, done, percent, completed} = M.progress(board);
-  const map = M.isMap(board);
+  const plain = M.isPlain(board);
   const colors = M.colorsOf(board);
   const sections = board.goals.map((group, index) => ({
     index, tile: colors[group.block][0], label: M.groupLabel(board, index), slot: M.nextGroupSlot(board, index), named: M.filled(group.main),
@@ -31,11 +31,11 @@ export default function Areas() {
       <T size={12.8} w={700} c={color.muted}>목표 영역</T>
       <View style={{flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginBottom: 10}}>
         <Title style={{flexShrink: 1}}>{M.boardName(board, active)}</Title>
-        {!map && <TextLink label={'완료 기록' + (completed.length ? ' ' + completed.length : '')} icon="chevron" onPress={() => router.push('/areas/completed')} />}
+        {!plain && <TextLink label={'완료 기록' + (completed.length ? ' ' + completed.length : '')} icon="chevron" onPress={() => router.push('/areas/completed')} />}
       </View>
-      {!map && <Progress percent={percent} />}
+      {!plain && <Progress percent={percent} />}
       <T size={12.8} c={color.muted} style={{marginTop: 7, marginBottom: 20}}>
-        {map ? '내용을 누르면 고칠 수 있어요' : total ? `실행 목표 ${total}개 중 ${done}개 완료 · 동그라미를 누르면 완료` : '영역을 정하고 실행 목표를 추가해 보세요'}
+        {plain ? '내용을 누르면 고칠 수 있어요' : total ? `실행 목표 ${total}개 중 ${done}개 완료 · 동그라미를 누르면 완료` : '영역을 정하고 실행 목표를 추가해 보세요'}
       </T>
       {!M.filled(board.core) && (
         <Pressable accessibilityRole="button" onPress={() => openEditor('core')} style={[styles.add, styles.core]}>
@@ -47,14 +47,14 @@ export default function Areas() {
           <Pressable accessibilityRole="button" onPress={() => openCell(index + ':main')} style={({pressed}) => [styles.areaTitle, pressed && {opacity: 0.6}]}>
             <View style={[styles.halo, {backgroundColor: tile + '40'}]}><View style={[styles.dot, {backgroundColor: tile}]} /></View>
             <T size={16.8} w={800} style={{flex: 1}}>{label}</T>
-            {actions.length && !map ? <T size={13} w={700} c={color.muted}>{actions.filter(item => item.goal.doneAt).length} / {actions.length}</T> : null}
+            {actions.length && !plain ? <T size={13} w={700} c={color.muted}>{actions.filter(item => item.goal.doneAt).length} / {actions.length}</T> : null}
           </Pressable>
           <View style={styles.list}>
-            {actions.map(({goal, id}, position) => <Row key={id} map={map} goal={goal} id={id} boardKey={board.key} tile={tile} first={!position} />)}
+            {actions.map(({goal, id}, position) => <Row key={id} plain={plain} goal={goal} id={id} boardKey={board.key} tile={tile} first={!position} />)}
             {slot && (
               <Pressable accessibilityRole="button" onPress={() => openEditor(slot)} style={[styles.add, actions.length > 0 && styles.divided]}>
                 <Icon name="plus" size={17} color={color.muted} />
-                <T size={14.7} w={700} c={color.muted}>{slot.endsWith(':main') ? (map ? '갈래 이름 정하기' : '영역 이름 정하기') : M.wordsOf(board).action + ' 추가'}</T>
+                <T size={14.7} w={700} c={color.muted}>{slot.endsWith(':main') ? (plain ? '갈래 이름 정하기' : '영역 이름 정하기') : M.wordsOf(board).action + ' 추가'}</T>
               </Pressable>
             )}
           </View>
@@ -75,12 +75,12 @@ export default function Areas() {
   );
 }
 
-function Row({goal, id, boardKey, tile, first, map}: {map: boolean; goal: Goal; id: string; boardKey: string; tile: string; first: boolean}) {
-  const done = Boolean(goal.doneAt) && !map;
+function Row({goal, id, boardKey, tile, first, plain}: {plain: boolean; goal: Goal; id: string; boardKey: string; tile: string; first: boolean}) {
+  const done = Boolean(goal.doneAt) && !plain;
   const title = M.goalTitle(goal);
   return (
     <View style={[{flexDirection: 'row', alignItems: 'center'}, !first && styles.divided]}>
-      {map ? <View style={{width: 15}} /> : <Pressable accessibilityRole="checkbox" accessibilityState={{checked: done}} accessibilityLabel={title + ' 완료'} onPress={() => toggleGoal(boardKey, id)}
+      {plain ? <View style={{width: 15}} /> : <Pressable accessibilityRole="checkbox" accessibilityState={{checked: done}} accessibilityLabel={title + ' 완료'} onPress={() => toggleGoal(boardKey, id)}
         style={({pressed}) => [styles.toggle, pressed && {opacity: 0.55}]}>
         <View style={[styles.check, {borderColor: tile}, done && {backgroundColor: tile}]}>{done && <Icon name="check" size={15} color="#1b1d16" stroke={2.6} />}</View>
       </Pressable>}

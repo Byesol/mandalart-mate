@@ -75,20 +75,11 @@ function Themes({boardKey, back}: {boardKey: string; back?: () => void}) {
   };
   return (
     <Sheet title="꾸미기" subtitle={`"${M.boardName(board, boards.indexOf(board))}" 목표판에 바로 적용돼요.`} footer={back && <Button label="뒤로" onPress={back} />}>
-      <T size={13} w={700} c={color.muted} style={styles.label}>모양</T>
-      <View accessibilityRole="radiogroup" style={styles.themes}>
-        {([[undefined, '기본', '완료 표시와 진행률'], ['map', '정리용', '완료 표시 없이 갈래로 연결']] as const).map(([look, name, detail]) => {
-          const on = board.settings.look === look;
-          return (
-            <Pressable key={name} accessibilityRole="radio" accessibilityState={{checked: on}} accessibilityLabel={name} onPress={() => change({look})}
-              style={[styles.theme, {flexBasis: '45%', gap: 3}, on && {borderColor: color.accent}]}>
-              <T size={14.5} w={700} c={on ? color.accent : color.ink}>{name}</T>
-              <T size={12} c={color.muted}>{detail}</T>
-            </Pressable>
-          );
-        })}
+      <View style={[styles.list, {marginBottom: 14}]}>
+        <CheckLine checked={!M.isPlain(board)} onChange={on => change({plain: !on})} label="완료율 표시" detail="완료 체크와 %" />
+        <CheckLine checked={board.settings.lines === true} onChange={lines => change({lines})} label="갈래 선 표시" detail="가운데에서 8갈래로 연결" style={styles.divided} />
       </View>
-      <T size={13} w={700} c={color.muted} style={[styles.label, {marginTop: 14}]}>색</T>
+      <T size={13} w={700} c={color.muted} style={styles.label}>색</T>
       <View accessibilityRole="radiogroup" style={styles.themes}>
         {(Object.keys(M.themes) as ThemeName[]).map(theme => {
           const on = board.settings.theme === theme;

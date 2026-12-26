@@ -3,7 +3,8 @@
 export type Goal = {text: string; doneAt: string | null; photo: string | null};
 export type Group = {block: number; main: Goal; actions: Goal[]};
 export type Settings = {theme: ThemeName; hidden: boolean; hiddenGoals: string[]; // hidden from mates
-  look?: 'map'}; // for sorting out ideas: nothing to complete, blocks joined to the centre
+  lines?: boolean; // blocks joined to the centre
+  plain?: boolean}; // for sorting out ideas: no completion marks or percentage
 export type Board = {version: 1; key: string; onboardingComplete: boolean; core: Goal; goals: Group[]; settings: Settings};
 export type Collection = {version: 2; active: number; boards: Board[]};
 export type Kind = 'core' | 'goal' | 'action';
@@ -40,8 +41,8 @@ export const themes = {
 };
 export type ThemeName = keyof typeof themes;
 export const themeName = (value: unknown): ThemeName => (typeof value === 'string' && Object.hasOwn(themes, value) ? value as ThemeName : 'pastel');
-export const isMap = (board: Board) => board.settings.look === 'map';
-export const wordsOf = (board: Board) => (isMap(board) ? {core: '가운데 주제', area: '갈래', action: '내용'} : {core: '중심 목표', area: '영역 목표', action: '실행 목표'});
+export const isPlain = (board: Board) => board.settings.plain === true;
+export const wordsOf = (board: Board) => (isPlain(board) ? {core: '가운데 주제', area: '갈래', action: '내용'} : {core: '중심 목표', area: '영역 목표', action: '실행 목표'});
 export const colorsOf = (board: Board) => themes[board.settings.theme].palettes;
 
 // Block (and cell) positions around the center, in area order.
@@ -154,7 +155,9 @@ const isGoal = (value: any) => Boolean(value) && typeof value.text === 'string';
 const cleanGoal = (goal: any): Goal => ({text: goal.text, doneAt: goal.doneAt || null, photo: goal.photo || null});
 
 function cleanSettings(value: any): Settings {
-  return {theme: themeName(value?.theme), hidden: value?.hidden === true, ...(value?.look === 'map' ? {look: 'map' as const} : {}),
+  return {theme: themeName(value?.theme), hidden: value?.hidden === true, 
+    // The first version of the look saved one word for both
+    ...(value?.lines === true || value?.look === 'map' ? {lines: true} : {}), ...(value?.plain === true || value?.look === 'map' ? {plain: true} : {}),
     hiddenGoals: Array.isArray(value?.hiddenGoals) ? [...new Set<string>(value.hiddenGoals.filter((id: unknown) => typeof id === 'string' && /^(?:core|[0-7]:(?:main|[0-7]))$/.test(id)))] : []};
 }
 

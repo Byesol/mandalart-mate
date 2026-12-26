@@ -8,16 +8,14 @@ import {session} from '../../../lib/session';
 import {byRecency, isNews, mateBoards, stats} from '../../../lib/social.ts';
 import type {Friend, Post} from '../../../lib/social.ts';
 import {useStore} from '../../../lib/store.ts';
-import {openConfirm} from '../../../sheets/confirm';
 import {HandleForm, openHandle, openInvite} from '../../../sheets/mates';
 import {openVisibility} from '../../../sheets/board-menu';
 import {LoginButtons} from '../../../sheets/settings';
 import {Icon} from '../../../ui/icon';
 import {Button, Note, Panel, T, TextLink, Title} from '../../../ui/kit';
-import {Avatar, Feed, MiniBoard} from '../../../ui/mate-parts';
+import {Feed, MiniBoard, Request} from '../../../ui/mate-parts';
 import {Screen} from '../../../ui/screen';
 import {color} from '../../../ui/theme';
-import {toast} from '../../../ui/toast';
 
 export default function Mates() {
   const {user} = useStore(session);
@@ -110,31 +108,6 @@ export default function Mates() {
       {feed.length > 0 ? <Feed posts={feed} showName multiBoard={code => (byFriend.get(code)?.length ?? 0) > 1} /> :
         friends.length > 0 ? <Panel><Note>메이트가 목표를 공개하면 여기에 보여요.</Note></Panel> : null}
     </Screen>
-  );
-}
-
-function Request({friend, divided}: {friend: Friend; divided: boolean}) {
-  const [busy, setBusy] = useState(false);
-  async function respond(accept: boolean) {
-    setBusy(true);
-    try { await mateAction('respond', {code: friend.code, accept}); } catch (error: any) { toast(error.message); } finally { setBusy(false); }
-  }
-  return (
-    <View style={[{flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8}, divided && {borderTopWidth: 1, borderTopColor: color.line}]}>
-      <Avatar name={friend.name} />
-      <View style={{flex: 1}}>
-        <T size={14.7} w={700}>{friend.name}</T>
-        <T size={12.2} c={color.muted}>{friend.outgoing ? '응답을 기다리는 중' : '메이트 요청'}</T>
-      </View>
-      {!friend.outgoing && <>
-        <Button kind="primary" label="수락" disabled={busy} onPress={() => respond(true)} />
-        <Button label="거절" disabled={busy} onPress={() => respond(false)} />
-        <TextLink label="차단" onPress={() => openConfirm({
-          title: `${friend.name}님을 차단할까요?`, copy: '요청이 사라지고, 상대는 다시 요청을 보낼 수 없어요.', label: '차단',
-          run: () => mateAction('block', {code: friend.code}), done: '차단했어요.'
-        })} />
-      </>}
-    </View>
   );
 }
 

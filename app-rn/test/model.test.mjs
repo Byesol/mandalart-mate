@@ -115,8 +115,11 @@ test('the ways to start a board', () => {
   assert.equal(M.progress(log).total, 64);
   assert.equal(log.goals[7].main.text, '57~64');
   const [map] = M.normalizeCollection({version: 2, active: 0, boards: [startBoard('map', 'abcd1234')]}, () => 'x').boards;
-  assert.ok(M.isMap(map) && !M.populatedGoals(map).length);
-  assert.equal(M.isMap(startBoard('goal', '')), false);
+  assert.ok(M.isPlain(map) && map.settings.lines && !M.populatedGoals(map).length);
+  assert.equal(M.isPlain(startBoard('goal', '')), false);
+  // Saved by the first version of the look
+  const {settings} = M.normalizeCollection({version: 2, active: 0, boards: [{...startBoard('goal', ''), settings: {look: 'map'}}]}, () => 'x').boards[0];
+  assert.ok(settings.lines && settings.plain);
   assert.deepEqual(examples.map(item => item.start), ['goal', 'log', 'map']);
 });
 
@@ -124,4 +127,13 @@ test('numbers still to be ticked off are not news', () => {
   const post = {id: 'abcd1234/0:0', title: '1', doneAt: null, hasPhoto: 0};
   assert.equal(S.isNews(post), false);
   assert.ok(S.isNews({...post, doneAt: '2026-01-01T00:00:00.000Z'}) && S.isNews({...post, title: '러닝'}));
+});
+
+test('alerts', () => {
+  const data = {profile: {}, posts: [{code: 'a', id: '0:0', title: '러닝', doneAt: '2026-01-03'}, {code: 'a', id: '0:1', title: '물', doneAt: null}],
+    received: [{code: 'a', id: '0:0', title: '책', cheer: 'heart', cheerAt: '2026-01-04'}],
+    connections: [{code: 'a', status: 'accepted', outgoing: 1, acceptedAt: '2026-01-02'}, {code: 'b', status: 'pending', outgoing: 0}]};
+  assert.deepEqual(S.alertsOf(data).map(item => item.kind), ['like', 'done', 'joined']);
+  assert.equal(S.unreadCount(data, '2026-01-01'), 3);
+  assert.equal(S.unreadCount(data, '2026-01-05'), 1);
 });

@@ -1,11 +1,14 @@
-import {memo} from 'react';
+import {memo, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import * as M from '../lib/model.ts';
 import {boardFromPosts, recency} from '../lib/social.ts';
-import type {Post} from '../lib/social.ts';
+import type {Friend, Post} from '../lib/social.ts';
+import {mateAction} from '../lib/mates.ts';
+import {openConfirm} from '../sheets/confirm';
 import {LikeButton, MatePhoto, openPost} from '../sheets/mates';
-import {T} from './kit';
+import {Button, T, TextLink} from './kit';
 import {color} from './theme';
+import {toast} from './toast';
 
 export const Avatar = ({name, tint = 4, size = 36}: {name: string; tint?: number; size?: number}) => (
   <View style={{width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: M.palettes[tint]?.[0]}}>
@@ -78,3 +81,29 @@ const styles = StyleSheet.create({
   divided: {borderTopWidth: 1, borderTopColor: color.hairline},
   post: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, paddingLeft: 12, paddingVertical: 8}
 });
+
+// Someone asking to connect, or a request still waiting for an answer.
+export function Request({friend, divided}: {friend: Friend; divided: boolean}) {
+  const [busy, setBusy] = useState(false);
+  async function respond(accept: boolean) {
+    setBusy(true);
+    try { await mateAction('respond', {code: friend.code, accept}); } catch (error: any) { toast(error.message); } finally { setBusy(false); }
+  }
+  return (
+    <View style={[{flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8}, divided && {borderTopWidth: 1, borderTopColor: color.line}]}>
+      <Avatar name={friend.name} />
+      <View style={{flex: 1}}>
+        <T size={14.7} w={700}>{friend.name}</T>
+        <T size={12.2} c={color.muted}>{friend.outgoing ? '응답을 기다리는 중' : '메이트 요청'}</T>
+      </View>
+      {!friend.outgoing && <>
+        <Button kind="primary" label="수락" disabled={busy} onPress={() => respond(true)} />
+        <Button label="거절" disabled={busy} onPress={() => respond(false)} />
+        <TextLink label="차단" onPress={() => openConfirm({
+          title: `${friend.name}님을 차단할까요?`, copy: '요청이 사라지고, 상대는 다시 요청을 보낼 수 없어요.', label: '차단',
+          run: () => mateAction('block', {code: friend.code}), done: '차단했어요.'
+        })} />
+      </>}
+    </View>
+  );
+}
