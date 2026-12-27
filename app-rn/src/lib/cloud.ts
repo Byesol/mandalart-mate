@@ -12,7 +12,7 @@ import {toast} from '../ui/toast';
 const metaKey = 'mandalart-mate-cloud-v1';
 export const cloudStatus = createStore<CloudStatus>({running: false, failed: false, dirty: false, syncedAt: null});
 
-export function startCloud(askConflict: () => Promise<'remote' | 'device' | null>) {
+export function startCloud(askConflict: (switched: boolean) => Promise<'remote' | 'device' | null>) {
   onBoardsChanged((_previous, _next, fromCloud) => { if (!fromCloud) cloud.changed(); });
   AppState.addEventListener('change', state => { if (state === 'active') void cloud.sync(); });
   let user = session.get().user;
@@ -26,7 +26,7 @@ export function startCloud(askConflict: () => Promise<'remote' | 'device' | null
   return cloud.start();
 }
 
-let ask: () => Promise<'remote' | 'device' | null> = async () => null;
+let ask: (switched: boolean) => Promise<'remote' | 'device' | null> = async () => null;
 export const cloud = createCloud({
   user: () => session.get().user,
   call: (route, body) => api(route, {body}),
@@ -46,7 +46,7 @@ export const cloud = createCloud({
     try { return JSON.parse(await AsyncStorage.getItem(metaKey) ?? '{}'); } catch { return {}; }
   },
   writeMeta: meta => { AsyncStorage.setItem(metaKey, JSON.stringify(meta)).catch(() => {}); },
-  askConflict: () => ask(),
+  askConflict: switched => ask(switched),
   notify: toast,
   onStatus: status => cloudStatus.set(status)
 });
