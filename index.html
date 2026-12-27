@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>만다메</title>
+<meta name="claude:search" content="만다메 앱을 소개하는 한국어 홍보 웹사이트. 연두색 첫 화면에서 9×9 만다라트를 직접 눌러 보고, 목표·기록·정리 세 가지 쓰임과 색 테마를 살펴본 뒤 앱을 내려받는 랜딩 페이지.">
+<meta name="description" content="큰 목표 하나를 오늘 할 일 64개로. 목표, 기록, 생각 정리를 9×9 만다라트 한 판에 담는 앱, 만다메.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e1fb78">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="만다메: 만다라트 목표 계획표">
+<meta property="og:description" content="큰 목표 하나를 오늘 할 일 64개로. 9×9 만다라트 한 판에 담아요.">
+<meta property="og:image" content="https://byesol.github.io/mandalart-mate/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preload" href="fonts/800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 가기</a>
+
+<header class="top band">
+  <a class="brand" href="#top"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10"/><path d="M10.5 10.5h6.5v6.5h-6.5zM19 10.5h6.5v6.5H19zM10.5 19h6.5v6.5h-6.5zM19 19h6.5v6.5H19z"/></svg>만다메</a>
+  <nav aria-label="주요 메뉴">
+    <a href="#how">만다라트란</a>
+    <a href="#uses">세 가지 쓰임</a>
+    <a href="#colors">꾸미기</a>
+    <a href="#faq">자주 묻는 질문</a>
+  </nav>
+  <a class="pill" href="#download">앱 받기</a>
+</header>
+
+<main id="main">
+<section class="hero band" id="top">
+  <div class="intro">
+    <h1>큰 목표 하나를<br>오늘 할 일 64개로</h1>
+    <p>가운데에 목표를 적고 여덟 갈래로 나누면, 무엇부터 할지 한&nbsp;판에 보여요.</p>
+    <div class="stores"></div>
+    <p class="small">무료 · 로그인 없이 바로 시작</p>
+  </div>
+  <div class="stage">
+    <div class="tabs" role="group" aria-label="예시 고르기"></div>
+    <div class="device">
+      <div class="meter"><strong id="name">건강한 한 해</strong><span id="count" aria-live="polite"></span></div>
+      <div class="bar"><i id="bar"></i></div>
+      <div id="play" class="board"></div>
+    </div>
+    <p class="hint" id="hint">칸을 눌러 완료해 보세요</p>
+  </div>
+</section>
+
+<section class="how band" id="how">
+  <h2>가운데 한 칸에서 시작해요</h2>
+  <p class="lead">만다라트는 목표를 9×9 칸으로 펼치는 계획표예요. 처음이어도 세 번이면 다 펼쳐져요.</p>
+  <ol class="steps">
+    <li><div class="board mini" data-fill="1"></div><h3>목표 한 칸</h3><p>이루고 싶은 것을 가운데에 적어요.</p></li>
+    <li><div class="board mini" data-fill="9"></div><h3>영역 여덟 칸</h3><p>목표에 필요한 것을 여덟 갈래로 나눠요.</p></li>
+    <li><div class="board mini" data-fill="81"></div><h3>할 일 예순네 칸</h3><p>영역마다 바로 할 수 있는 일을 채워요.</p></li>
+  </ol>
+</section>
+
+<section class="uses" id="uses">
+  <h2 class="sr">세 가지 쓰임</h2>
+  <article class="use goal band">
+    <div><h3>목표를 세울 때</h3><p>건강, 공부, 저축처럼 막연한 목표를 할 일로 나눠요. 하나씩 완료하면 진행률이 올라가요.</p></div>
+    <figure><img src="img/goal.webp" width="780" height="1688" loading="lazy" alt="‘건강한 한 해’를 운동, 식사, 수면 등 여덟 영역으로 나눈 만다메 앱 화면"></figure>
+  </article>
+  <article class="use log band">
+    <div><h3>꾸준히 기록할 때</h3><p>오운완, 공부, 독서를 할 때마다 사진 한 장. 날짜와 함께 64칸이 차곡차곡 채워져요.</p></div>
+    <figure><img src="img/log.webp" width="780" height="1688" loading="lazy" alt="운동 사진 64장으로 가득 채운 ‘오운완인증’ 만다라트"></figure>
+  </article>
+  <article class="use map band">
+    <div><h3>생각을 정리할 때</h3><p>주제 하나에서 여덟 갈래로 생각을 펼쳐요. 복잡한 머릿속도 마인드맵처럼 한 장이 돼요.</p></div>
+    <figure><img src="img/ideas.webp" width="780" height="1688" loading="lazy" alt="‘앱 개선’ 주제를 여덟 갈래 선으로 펼친 만다라트"></figure>
+  </article>
+</section>
+
+<section class="colors band" id="colors">
+  <div class="pick">
+    <h2>내 색으로 채워요</h2>
+    <p class="lead">만다라트마다 어울리는 색을 골라 보세요. 완성한 판은 이미지로 저장해 간직할 수 있어요.</p>
+    <div class="swatches" role="group" aria-label="색 테마"></div>
+  </div>
+  <div class="board" id="dye"></div>
+</section>
+
+<section class="mates band" id="mates">
+  <figure><img src="img/mates.webp" width="780" height="1688" loading="lazy" alt="메이트의 만다라트와 최근 소식이 보이는 만다메 앱 화면"></figure>
+  <div>
+    <h2>혼자보다 메이트와</h2>
+    <p class="lead">아이디로 친구를 추가하고 서로의 만다라트에 좋아요를 보내요.</p>
+    <ul>
+      <li><b>서로 수락한 메이트에게만 보여요.</b> 모르는 사람에게 공개되지 않아요.</li>
+      <li><b>숨기고 싶은 건 숨겨요.</b> 만다라트 전체도, 칸 하나도 감출 수 있어요.</li>
+      <li><b>폰을 바꿔도 그대로예요.</b> 로그인하면 자동으로 백업돼요.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="faq band" id="faq">
+  <h2>자주 묻는 질문</h2>
+  <div>
+    <details open><summary>무료인가요?</summary><p>네, 앱은 무료예요.</p></details>
+    <details><summary>꼭 로그인해야 하나요?</summary><p>아니요. 로그인 없이도 만다라트를 만들고 채울 수 있고, 내용은 기기에만 저장돼요. 메이트와 자동 백업을 쓸 때만 로그인하면 돼요.</p></details>
+    <details><summary>여러 개를 만들 수 있나요?</summary><p>네. 올해 목표, 운동 기록, 여행 계획처럼 따로 만들고 위쪽에서 바로 바꿔 볼 수 있어요.</p></details>
+    <details><summary>81칸을 다 채워야 하나요?</summary><p>아니요. 빈 칸은 비워 두고, 생각날 때 하나씩 채우면 돼요.</p></details>
+  </div>
+</section>
+
+<section class="tester band" id="tester" hidden>
+  <div><h2>Android 테스터를<br>찾고 있어요</h2><p class="lead"></p><p class="small">참여한 뒤 14일 동안 앱을 지우지 않고 써 주시면 큰 도움이 돼요.</p></div>
+  <ol></ol>
+</section>
+
+<section class="get band" id="download">
+  <div>
+    <h2>가운데 한 칸부터<br>채워 보세요</h2>
+    <div class="stores"></div>
+  </div>
+  <a class="qr" href="https://apps.apple.com/kr/app/id6849752161"><img src="img/qr.svg" alt="App Store로 가는 QR 코드" width="168" height="168"><span>아이폰 카메라로 찍어<br>바로 받기</span></a>
+</section>
+</main>
+
+<footer class="band">
+  <a class="brand" href="#top"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10"/><path d="M10.5 10.5h6.5v6.5h-6.5zM19 10.5h6.5v6.5H19zM10.5 19h6.5v6.5h-6.5zM19 19h6.5v6.5H19z"/></svg>만다메</a>
+  <nav aria-label="안내">
+    <a href="https://mates-api-194408282768.asia-northeast3.run.app/support">도움말과 문의</a>
+    <a href="https://mates-api-194408282768.asia-northeast3.run.app/terms">이용약관</a>
+    <a href="https://mates-api-194408282768.asia-northeast3.run.app/privacy">개인정보처리방침</a>
+  </nav>
+  <p>만다메는 ‘만다라트 메이트’의 새 이름이에요.</p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
