@@ -1,6 +1,6 @@
 # Google Play 등록 자료
 
-이미지는 모두 `store-assets/play/`에 있습니다. 화면과 정책 문항 이름은 Play Console에서 조금 다를 수 있습니다.
+이미지는 모두 `store-assets/play/`에 있습니다. 이름, 설명, 이미지는 커밋 메시지에 `[listing]`을 넣어 `release-play`에 푸시하면 Play Console에 자동으로 들어갑니다(`tools/play/listing.mjs`). 화면과 정책 문항 이름은 Play Console에서 조금 다를 수 있습니다.
 
 ## 앱 만들기
 | 항목 | 값 |
