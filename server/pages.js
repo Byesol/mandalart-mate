@@ -1,5 +1,5 @@
-const contact = 'bsj5967@gmail.com';
-const updated = '2026년 12월 23일';
+export const contact = 'bsj5967@gmail.com';
+const updated = '2026년 12월 28일';
 
 function page(title, body) {
   return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -23,6 +23,7 @@ const privacy = page('개인정보처리방침', `
 <tr><td>메이트 아이디(닉네임), 메이트 코드, 메이트 연결 관계</td><td>아이디로 메이트 찾기, 메이트 연결과 표시</td></tr>
 <tr><td>숨기지 않은 목표의 제목·영역·완료일과 사진</td><td>메이트에게 목표 공유</td></tr>
 <tr><td>메이트가 보낸 응원, 사용자가 접수한 신고 내용, 차단 관계</td><td>응원 표시, 부적절한 콘텐츠 처리와 이용 제한</td></tr></table>
+<p>운영자는 서비스 운영을 위해 이용자 수, 마지막 저장 시각, 만다라트의 개수와 칸별 작성·완료 여부를 확인합니다. 신고된 목표를 처리하는 경우를 빼고는 만다라트의 글과 사진을 열어 보지 않습니다.</p>
 <p>이름, 이메일, 전화번호, 위치, 연락처, 광고 식별자는 수집하지 않습니다. 로그인 과정에서 로그인 공급자의 인증 결과만 사용하며 비밀번호는 받지 않습니다.</p>
 <h2>3. 처리 위탁과 보관 위치</h2>
 <p>메이트 서버와 데이터 저장은 Google LLC의 Google Cloud(Cloud Run, Firestore, Cloud Storage, Firebase Authentication)를 이용하며, 데이터는 서울 리전(asia-northeast3)에 저장됩니다. 로그인은 Google과 Apple의 인증 서비스를 이용합니다. 앱 업데이트 파일은 Expo(650 Industries, Inc., 미국)의 서버에서 내려받으며, 이때 기기 종류, 앱 버전, 업데이트용 임의 식별자와 접속 IP, 앱이 비정상 종료된 경우 그 오류 내용이 전달되지만 만다라트와 계정 정보는 전달되지 않습니다. 이 밖에 제3자에게 제공하거나 판매하지 않습니다.</p>

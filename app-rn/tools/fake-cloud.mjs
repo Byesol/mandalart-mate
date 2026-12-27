@@ -10,7 +10,8 @@ export function createFakeCloud() {
   const copy = value => structuredClone(value);
   const snapshot = ref => {
     const value = copy(table(ref.collection).get(ref.id));
-    return {exists: value !== undefined, id: ref.id, ref, data: () => value, get: field => value?.[field]};
+    return {exists: value !== undefined, id: ref.id, ref, data: () => value, get: field => value?.[field],
+      createTime: {toMillis: () => value?.madeAt ?? Date.now()}};
   };
   const doc = (collection, id) => {
     const ref = {

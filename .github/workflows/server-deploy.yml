@@ -21,7 +21,7 @@ jobs:
         with: {node-version: 24}
       - name: Test
         working-directory: app-rn
-        run: node --test test/mates.test.mjs test/cloud.test.mjs
+        run: node --test test/mates.test.mjs test/cloud.test.mjs test/admin.test.mjs
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/194408282768/locations/global/workloadIdentityPools/github/providers/mandalart-mate
@@ -37,4 +37,6 @@ jobs:
           url=https://mates-api-194408282768.asia-northeast3.run.app
           curl -fsS --retry 5 --retry-all-errors "$url/health"
           curl -fsS "$url/support" | grep -q 데모메이트
+          curl -fsS "$url/admin" | grep -q 'Google로 로그인'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/admin/api/overview")" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/mates/state")" = 401
