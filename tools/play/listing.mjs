@@ -40,7 +40,17 @@ async function api(method, path, body, type = 'application/json') {
   return text ? JSON.parse(text) : {};
 }
 const base = `/androidpublisher/v3/applications/${APP}/edits`;
-const edit = (await api('POST', base, {})).id; // nothing is saved until the edit is committed
+// Turning on the API or a permission takes Google a few minutes
+async function open() {
+  for (let left = 12; ; left--) {
+    try { return (await api('POST', base, {})).id; } catch (error) {
+      if (!left || !/ 40[13] /.test(error.message)) throw error;
+      console.log('not allowed yet:', (error.message.match(/"message": "([^"]{0,140})/) ?? [])[1]);
+      await new Promise(resolve => setTimeout(resolve, 30000));
+    }
+  }
+}
+const edit = await open(); // nothing is saved until the edit is committed
 for (const track of (await api('GET', `${base}/${edit}/tracks`)).tracks ?? []) {
   for (const release of track.releases ?? []) console.log('track', track.track, release.name, release.versionCodes, release.status);
 }

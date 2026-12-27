@@ -12,7 +12,7 @@ jobs:
   listing:
     if: contains(github.event.head_commit.message, '[listing]')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - id: auth
@@ -22,7 +22,7 @@ jobs:
           service_account: play-release@mandalart-mate-515804.iam.gserviceaccount.com
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
-          access_token_lifetime: 600s
+          access_token_lifetime: 1200s
       - uses: actions/setup-node@v5
         with: {node-version: 24}
       - run: node tools/play/listing.mjs
