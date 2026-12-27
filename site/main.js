@@ -1,9 +1,9 @@
 // When the Android app is out, put its address here: https://play.google.com/store/apps/details?id=io.github.byesol.mandalartmate
 const PLAY = '';
-// Until then, people can join the test. TEST is the "join on the web" link in Play Console; GROUP is the Google group
-// whose members may test (leave it empty if testers are added one by one). With TEST empty the site says "coming soon".
-const TEST = '';
-const GROUP = '';
+// Until then, invited testers install from the same store page (it opens only for them). JOIN is the "copy link" address on
+// the Testers tab in Play Console, where they accept first; while it is empty the site says to use the link they were sent.
+const TESTING = 'https://play.google.com/store/apps/details?id=io.github.byesol.mandalartmate';
+const JOIN = '';
 const APPLE = 'https://apps.apple.com/kr/app/id6849752161';
 {
   const $ = (query, root = document) => root.querySelector(query), $$ = (query, root = document) => [...root.querySelectorAll(query)];
@@ -12,14 +12,15 @@ const APPLE = 'https://apps.apple.com/kr/app/id6849752161';
   for (const row of $$('.stores')) row.innerHTML =
     `<a class="store" href="${APPLE}">${apple}<span><small>iPhone</small><b>App Store에서 받기</b></span></a>` +
     (PLAY ? `<a class="store" href="${PLAY}">${play}<span><small>Android</small><b>Google Play에서 받기</b></span></a>`
-      : TEST ? `<a class="store soon" href="#tester">${play}<span><small>Android</small><b>테스터로 먼저 써보기</b></span></a>`
+      : TESTING ? `<a class="store soon" href="#tester">${play}<span><small>Android</small><b>테스터로 써보기</b></span></a>`
       : `<div class="store soon">${play}<span><small>Google Play</small><b>출시 준비 중</b></span></div>`);
 
-  if (TEST && !PLAY) {
+  if (TESTING && !PLAY) {
+    const step = (title, text, url, label) => `<li><div><h3>${title}</h3><p>${text}</p></div>${url ? `<a class="pill" href="${url}">${label}</a>` : ''}</li>`;
     $('#tester').hidden = false;
-    $('#tester ol').innerHTML = (GROUP ? `<li><div><h3>테스터 그룹에 가입해요</h3><p>Play 스토어에서 쓰는 Google 계정으로 가입해 주세요.</p></div><a class="pill" href="${GROUP}">그룹 가입하기</a></li>` : '') +
-      `<li><div><h3>테스트에 참여해요</h3><p>같은 계정으로 열고 참여 버튼을 누르면 Play 스토어에서 설치할 수 있어요.</p></div><a class="pill" href="${TEST}">테스트 참여하기</a></li>`;
-    $('#tester .lead').textContent = GROUP ? '정식 출시 전에 먼저 써 보고 의견을 들려주세요. 두 번이면 끝나요.' : '초대받은 Google 계정으로 정식 출시 전에 먼저 써 볼 수 있어요.';
+    $('#tester ol').innerHTML =
+      step('테스트에 참여해요', JOIN ? '초대받은 Google 계정으로 열고 참여 버튼을 눌러 주세요.' : '따로 받은 참여 링크를 초대받은 Google 계정으로 열고 참여 버튼을 눌러 주세요.', JOIN, '참여하기') +
+      step('Play 스토어에서 설치해요', '참여를 마친 계정에서만 열려요. ‘찾을 수 없음’이 나오면 계정을 확인해 주세요.', TESTING, '설치하기');
   }
 
   // Nine colours by position on the board, the middle one for the goal itself: the app's own themes
