@@ -81,7 +81,7 @@ function TopBar() {
           <View style={styles.dot} /><View style={[styles.dot, {borderTopRightRadius: 5}]} />
           <View style={[styles.dot, {opacity: 0.58}]} /><View style={styles.dot} />
         </View>
-        <T size={15.5} w={800} tight={0.045} style={{flex: 1}}>만다라트 메이트</T>
+        <T size={15.5} w={800} tight={0.045} style={{flex: 1}}>만다메</T>
         <View>
           <IconButton icon="bell" label={'알림' + (unread ? `, 새 알림 ${unread}개` : '')} onPress={openAlerts} />
           {unread > 0 && <View pointerEvents="none" style={styles.badge}><T allowFontScaling={false} size={10.2} w={800} c="#fff">{unread > 9 ? '9+' : unread}</T></View>}

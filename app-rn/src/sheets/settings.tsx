@@ -67,7 +67,7 @@ function Settings() {
     <Sheet title="설정">
       <Group title="도움말" />
       <Button left icon="mail" label="문의하기" onPress={() => {
-        Linking.openURL('mailto:' + contactEmail + '?subject=' + encodeURIComponent('[만다라트 메이트] 문의'))
+        Linking.openURL('mailto:' + contactEmail + '?subject=' + encodeURIComponent('[만다메] 문의'))
           .catch(() => toast('메일 앱을 열지 못했어요. ' + contactEmail + '로 보내 주세요.'));
       }} />
       <Button left icon="list" label="도움말·지원" onPress={() => openPage('/support')} style={{marginTop: 8}} />
@@ -92,7 +92,7 @@ function Settings() {
         <Button left label="로그아웃" onPress={() => signOut().catch((error: Error) => toast(error.message))} />
         <Button left kind="danger" label="계정 삭제(탈퇴)" onPress={openDeleteAccount} style={{marginTop: 8}} />
       </> : <T size={14} c={color.muted}>로그인하지 않아도 만다라트는 이 기기에 저장돼요.</T>}
-      <T size={12.5} c={color.subtle} style={{marginTop: 18, textAlign: 'center'}}>만다라트 메이트 {Constants.expoConfig?.version} · 문의 {contactEmail}</T>
+      <T size={12.5} c={color.subtle} style={{marginTop: 18, textAlign: 'center'}}>만다메 {Constants.expoConfig?.version} · 문의 {contactEmail}</T>
     </Sheet>
   );
 }
