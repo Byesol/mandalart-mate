@@ -7,7 +7,7 @@ const camera = '목표에 첨부할 사진을 촬영할 수 있어요.';
 const photos = '앨범에서 목표에 넣을 사진을 고를 수 있어요.';
 
 const config: ExpoConfig = {
-  name: '만다라트 메이트',
+  name: '만다메',
   owner: 'mandalrat-mate',
   slug: 'mandalart',
   scheme: 'io.github.byesol.mandalartmate',
@@ -21,13 +21,13 @@ const config: ExpoConfig = {
   backgroundColor: '#000000',
   ios: {
     bundleIdentifier: 'io.github.byesol.mandalartmate',
-    buildNumber: '18',
+    buildNumber: '19',
     appleTeamId: '5B2MYJQS6K',
     supportsTablet: false,
     config: {usesNonExemptEncryption: false},
     infoPlist: {
       // The sign-in prompt shows this name
-      CFBundleName: '만다라트 메이트',
+      CFBundleName: '만다메',
       CFBundleDevelopmentRegion: 'ko',
       CFBundleLocalizations: ['ko'],
       NSPhotoLibraryAddUsageDescription: '저장할 만다라트 이미지를 사진 보관함에 추가할 수 있어요.'
@@ -35,7 +35,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.github.byesol.mandalartmate',
-    versionCode: 18,
+    versionCode: 19,
     adaptiveIcon: {foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-foreground.png', backgroundColor: '#e1fb78'},
     blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW']
   },

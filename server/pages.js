@@ -3,7 +3,7 @@ const updated = '2026년 12월 23일';
 
 function page(title, body) {
   return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>' + title + ' · 만다라트 메이트</title><style>' +
+    '<title>' + title + ' · 만다메</title><style>' +
     'body{margin:0;background:#000;color:#f4f4f4;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}' +
     'main{max-width:720px;margin:0 auto;padding:32px 20px 64px}h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:32px 0 8px;color:#e4ff70}' +
     'p,li{color:#d8d8d8}a{color:#e4ff70}small{color:#9a9a9a}table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:8px;text-align:left;vertical-align:top}' +
@@ -12,7 +12,7 @@ function page(title, body) {
 
 const privacy = page('개인정보처리방침', `
 <h1>개인정보처리방침</h1><small>시행일 ${updated}</small>
-<p>만다라트 메이트(이하 "앱")는 만다라트를 만들고 기록하는 앱입니다. 로그인하지 않으면 만다라트는 기기에만 저장되고, 로그인하면 백업과 기기 간 동기화를 위해 서버에도 저장됩니다. 앱은 「개인정보 보호법」 등 관련 법령을 지킵니다.</p>
+<p>만다메(이하 "앱")는 만다라트를 만들고 기록하는 앱입니다. 로그인하지 않으면 만다라트는 기기에만 저장되고, 로그인하면 백업과 기기 간 동기화를 위해 서버에도 저장됩니다. 앱은 「개인정보 보호법」 등 관련 법령을 지킵니다.</p>
 <h2>1. 만다라트 정보</h2>
 <p>중심 목표, 목표 영역, 실행 목표, 완료 기록, 목표에 넣은 사진(이하 "만다라트")는 로그인하지 않은 경우 사용자의 기기에만 저장되며 운영자에게 전송되지 않습니다.</p>
 <p>로그인한 경우 만다라트 전체가 <b>클라우드 백업과 여러 기기 간 동기화</b>를 위해 서버에 자동으로 저장됩니다. 메이트 아이디를 정하면 서로 수락해 연결된 메이트에게 만다라트(사진 포함)가 기본으로 공개되며, 만다라트마다 또는 칸마다 언제든 숨길 수 있습니다. 숨긴 내용과 연결되지 않은 사람에게는 공개되지 않습니다. 아이디를 정하기 전(1.2 이전 버전)에는 사용자가 따로 고른 목표만 메이트에게 보입니다. 계정을 삭제하면 서버의 만다라트와 사진은 즉시 삭제되고, 기기에 저장된 만다라트는 그대로 남습니다.</p>
@@ -40,7 +40,7 @@ const privacy = page('개인정보처리방침', `
 
 const terms = page('이용약관', `
 <h1>이용약관</h1><small>시행일 ${updated}</small>
-<p>이 약관은 만다라트 메이트(이하 "앱")의 이용 조건을 정합니다. 메이트 기능에 로그인하면 이 약관과 <a href="/privacy">개인정보처리방침</a>에 동의한 것으로 봅니다. 만다라트 기능은 로그인 없이 쓸 수 있습니다.</p>
+<p>이 약관은 만다메(이하 "앱")의 이용 조건을 정합니다. 메이트 기능에 로그인하면 이 약관과 <a href="/privacy">개인정보처리방침</a>에 동의한 것으로 봅니다. 만다라트 기능은 로그인 없이 쓸 수 있습니다.</p>
 <h2>1. 서비스</h2>
 <p>앱은 9×9 만다라트를 기기에 저장하고, 메이트를 연결하면 숨기지 않은 목표와 사진을 서로 보고 응원할 수 있게 합니다. 앱은 무료이며, 운영자는 서비스 내용을 바꾸거나 중단할 수 있습니다.</p>
 <h2>2. 계정</h2>
@@ -61,7 +61,7 @@ const terms = page('이용약관', `
 <p><a href="mailto:${contact}">${contact}</a></p>`);
 
 const support = page('지원', `
-<h1>만다라트 메이트 지원</h1>
+<h1>만다메 지원</h1>
 <p>9×9 만다라트로 목표를 세우고, 메이트와 서로 공개한 목표에 응원하는 앱입니다.</p>
 <h2>자주 묻는 질문</h2>
 <p><b>만다라트는 어디에 저장되나요?</b><br>로그인하지 않으면 기기 안에만 저장됩니다. 로그인하면 서버에 자동으로 백업되어, 앱을 다시 설치하거나 다른 기기에서 로그인해도 만다라트를 그대로 불러옵니다.</p>

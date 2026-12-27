@@ -53,7 +53,7 @@ function Invite() {
       <View style={styles.links}>
         <T size={13.5} c={color.muted}>내 아이디 <T size={13.5} w={700} selectable>{mine}</T></T>
         <TextLink label="친구에게 알려주기" size={13.5} c={color.accent} onPress={() => {
-          Share.share({message: '만다라트 메이트에서 나를 메이트로 추가해 줘! 내 아이디: ' + mine}).catch(() => toast('공유하지 못했어요.'));
+          Share.share({message: '만다메에서 나를 메이트로 추가해 줘! 내 아이디: ' + mine}).catch(() => toast('공유하지 못했어요.'));
         }} />
       </View>
       <View style={styles.links}>

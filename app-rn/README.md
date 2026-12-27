@@ -1,4 +1,4 @@
-# 만다라트 메이트 — React Native 앱
+# 만다메 — React Native 앱
 
 Expo SDK 58로 만든 iPhone·Android 앱입니다. 서버(`server/`)와 데이터 형식은 기존 앱과 같습니다. 1.1.0(빌드 16)부터 이 앱을 배포합니다.
 

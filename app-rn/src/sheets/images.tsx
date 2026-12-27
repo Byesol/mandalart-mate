@@ -66,7 +66,7 @@ function BoardImage({board}: {board: Board}) {
   const palettes = M.colorsOf(board);
   return (
     <View style={{width: px(1260), height: px(1360), backgroundColor: '#111111', paddingHorizontal: px(60), paddingTop: px(38)}}>
-      <ImageText size={27} w={700} c="#d8ef96">만다라트 메이트</ImageText>
+      <ImageText size={27} w={700} c="#d8ef96">만다메</ImageText>
       <ImageText size={42} w={800} c="#f6f5f9" lines={1} style={{marginTop: px(6)}}>{board.core.text || '내 만다라트'}</ImageText>
       <View style={{position: 'absolute', top: px(160), left: px(60), width: px(1141), flexDirection: 'row', flexWrap: 'wrap', gap: px(12)}}>
         {palettes.map((palette, block) => (
@@ -96,7 +96,7 @@ function BoardImage({board}: {board: Board}) {
 function GoalsImage({entries, photos}: {entries: Entry[]; photos: boolean}) {
   return (
     <View style={{width: px(800), padding: px(40), gap: px(8), backgroundColor: '#111111'}}>
-      <ImageText size={22} w={700} c="#d8ef96">만다라트 메이트</ImageText>
+      <ImageText size={22} w={700} c="#d8ef96">만다메</ImageText>
       <ImageText size={38} w={800} c="#d8ef96" style={{marginBottom: px(14)}}>공유한 목표 · {entries.length}개</ImageText>
       {entries.map(({goal, id}) => (
         <View key={id} style={{flexDirection: 'row', alignItems: 'center', gap: px(12), padding: px(16), borderRadius: px(12), backgroundColor: '#202027'}}>

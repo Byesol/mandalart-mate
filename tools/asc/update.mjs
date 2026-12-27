@@ -4,7 +4,8 @@ import {api, APP, replaceScreenshots, sleep, versions} from './asc.mjs';
 
 const VERSION = process.env.VERSION ?? '1.0.1';
 const BUILD = process.env.BUILD ?? '14';
-const whatsNew = `• 만다라트를 목표, 기록, 정리 세 가지로 시작할 수 있어요
+const whatsNew = `• 만다라트 메이트의 이름이 만다메로 바뀌었어요. 기록은 그대로예요.
+• 만다라트를 목표, 기록, 정리 세 가지로 시작할 수 있어요
 • 기록: 운동처럼 반복하는 일을 사진과 날짜로 64칸에 채워요
 • 정리: 주제 하나에서 생각을 여덟 갈래로 펼쳐요
 • 칸을 누르면 메뉴가 열리고, 꾹 눌러 끌면 위치가 바뀌어요
@@ -15,6 +16,10 @@ const whatsNew = `• 만다라트를 목표, 기록, 정리 세 가지로 시�
 // The same text as on Google Play
 const description = readFileSync('docs/play-store.ko.md', 'utf8').split('**자세한 설명**')[1].split('\n| ')[0].trim()
   .split('\n').map(line => line.replace(/^> ?/, '')).join('\n');
+const name = '만다메: 목표 계획표, 습관, 할 일, 마인드맵';
+const subtitle = '자기계발 루틴부터 오운완까지 만다라트에 채워요';
+const keywords = '메이트,플래너,기록,생각정리,다이어리,일기,새해,다짐,버킷리스트,브레인스토밍,갓생,동기부여,체크리스트,운동,공부,독서,다이어트,달성,관리,챌린지,인증,친구,응원,mandalart';
+const promotionalText = '새해 목표, 올해는 만다라트로 세워 보세요. 가운데에 목표 하나를 적고 여덟 갈래로 나누면, 오늘 할 일이 보여요.';
 const notes = `[개인 만다라트] 9×9 만다라트, 여러 만다라트, 목표 영역 체크리스트, 완료 기록, 사진 첨부는 로그인 없이 모두 사용할 수 있습니다(이 경우 기기에만 저장). 새 만다라트는 목표, 기록, 정리 예시 중에서 골라 시작합니다. 홈의 칸을 누르면 완료·수정 등의 메뉴가 열리고, 길게 눌러 끌면 위치가 바뀝니다.
 
 [클라우드 저장] 로그인하면 만다라트(사진 포함)가 서버에 자동 백업되고 같은 계정의 다른 기기와 동기화됩니다. 설정(톱니바퀴) > 클라우드 저장에서 확인할 수 있습니다.
@@ -73,16 +78,29 @@ if (!version) {
 } else console.log('version exists', VERSION, version.attributes.appStoreState);
 await withdraw(version);
 
+// the name and subtitle belong to the app, not to the version; only an editable record accepts changes
+const infos = (await api('GET', `/v1/apps/${APP}/appInfos`)).data;
+const info = infos.find(i => !['READY_FOR_DISTRIBUTION', 'READY_FOR_SALE', 'REPLACED_WITH_NEW_INFO'].includes(i.attributes.state ?? i.attributes.appStoreState));
+if (!info) throw new Error('no editable app info: ' + JSON.stringify(infos.map(i => i.attributes)));
+for (const loc of (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data) {
+  console.log('previous name', loc.attributes.locale, loc.attributes.name, '/', loc.attributes.subtitle);
+  const saved = (await api('PATCH', `/v1/appInfoLocalizations/${loc.id}`, {data: {type: 'appInfoLocalizations', id: loc.id, attributes: {name, subtitle}}})).data;
+  console.log('name set', saved.attributes.name, '/', saved.attributes.subtitle);
+}
+
 // 2) what's new + screenshots for every localization (ko)
 const locs = (await api('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data;
 for (const loc of locs) {
   console.log('previous description', JSON.stringify(loc.attributes.description), 'keywords', loc.attributes.keywords);
-  await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, {data: {type: 'appStoreVersionLocalizations', id: loc.id, attributes: {whatsNew, description}}});
+  await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, {data: {type: 'appStoreVersionLocalizations', id: loc.id, attributes: {whatsNew, description, keywords, promotionalText}}});
   console.log('whatsNew set', loc.attributes.locale);
   const dir = 'store-assets/app-store';
   const files = readdirSync(dir).filter(name => name.endsWith('.png')).sort().map(name => dir + '/' + name);
   await replaceScreenshots(loc.id, 'APP_IPHONE_67', files);
 }
+
+// build 0: only fill in the texts and pictures, submit nothing
+if (BUILD === '0') { console.log('texts and pictures saved, nothing submitted'); process.exit(0); }
 
 // 3) wait for the build and attach it
 let build;
