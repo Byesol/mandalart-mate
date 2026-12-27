@@ -5,6 +5,8 @@ name: RN app check
 on:
   workflow_dispatch:
   push:
+    # The same commit has already been checked on its own branch
+    branches-ignore: ['release-*']
     paths: ['app-rn/**', '!app-rn/**.md', 'server/**', '.github/workflows/rn-verify.yml']
 
 permissions:
