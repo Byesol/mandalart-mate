@@ -16,7 +16,7 @@ const whatsNew = `• 만다라트 메이트의 이름이 만다메로 바뀌었
 // The same text as on Google Play
 const description = readFileSync('docs/play-store.ko.md', 'utf8').split('**자세한 설명**')[1].split('\n| ')[0].trim()
   .split('\n').map(line => line.replace(/^> ?/, '')).join('\n');
-const name = '만다메: 목표 계획표, 습관, 할 일, 마인드맵';
+const name = '만다메: 만다라트 목표 계획표, 습관, 할일, 마인드맵';
 const subtitle = '자기계발 루틴부터 오운완까지 만다라트에 채워요';
 const keywords = '메이트,플래너,기록,생각정리,다이어리,일기,새해,다짐,버킷리스트,브레인스토밍,갓생,동기부여,체크리스트,운동,공부,독서,다이어트,달성,관리,챌린지,인증,친구,응원,mandalart';
 const promotionalText = '새해 목표, 올해는 만다라트로 세워 보세요. 가운데에 목표 하나를 적고 여덟 갈래로 나누면, 오늘 할 일이 보여요.';
