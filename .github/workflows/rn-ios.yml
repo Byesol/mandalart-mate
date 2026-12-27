@@ -5,6 +5,8 @@ name: RN iPhone check
 on:
   workflow_dispatch:
   push:
+    # The same commit has already been checked on its own branch
+    branches-ignore: ['release-*']
     paths: ['app-rn/**', '!app-rn/**.md', '.github/workflows/rn-ios*.yml']
 
 # GitHub gives up on a macOS job that finds no free Mac within about 15 minutes, so the run queues up to 4 times.
