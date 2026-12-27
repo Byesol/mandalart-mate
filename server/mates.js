@@ -491,12 +491,15 @@ export function createMates(db, bucket) {
 
   async function deleteAccount(user) {
     const profile = await profiles.doc(user).get();
-    const [owned, incoming, linked] = await Promise.all([
+    const reports = db.collection('reports');
+    const found = await Promise.all([
       posts.where('owner', '==', user).get(),
       posts.where('receiver', '==', user).get(),
-      links.where('members', 'array-contains', user).get()
+      links.where('members', 'array-contains', user).get(),
+      reports.where('reporter', '==', user).get(),
+      reports.where('owner', '==', user).get()
     ]);
-    const refs = [...owned.docs, ...incoming.docs, ...linked.docs].map(doc => doc.ref);
+    const refs = found.flatMap(result => result.docs).map(doc => doc.ref);
     if (profile.exists) refs.push(codes.doc(profile.get('code')), profile.ref);
     if (profile.get('handle') === true) refs.push(handles.doc(handleKey(profile.get('name'))));
     for (let index = 0; index < refs.length; index += 400) {

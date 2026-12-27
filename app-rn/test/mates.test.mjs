@@ -22,7 +22,7 @@ function setup() {
   const mates = createMates(db, bucket);
   const boards = createBoards(db, bucket);
   const save = (user, ...list) => boards.save(user, {collection: pack(...list), force: true});
-  return {mates, boards, save,
+  return {db, mates, boards, save,
     async pair() {
       for (const [user, name] of [['a', '지윤'], ['b', '민수']]) await mates.update(user, 'handle', {name});
       await mates.update('b', 'request', {handle: '지윤'});
@@ -138,4 +138,17 @@ test('someone still on an older app shares only what they picked, until they cho
   assert.deepEqual(Object.keys(posts).sort(), ['0:0', '0:1']);
   assert.equal(posts['0:0'].cheer, 'heart');
   await assert.rejects(world.mates.update('a', 'sharing', {code: mine, goals: []}), status(400));
+});
+
+test('deleting an account also deletes its reports', async () => {
+  const world = setup();
+  const {a} = await world.pair();
+  await world.save('a', fill('', {'0:0': goal('러닝'), '1:0': goal('독서')}));
+  const reports = async () => (await world.db.collection('reports').get()).docs.length;
+  await world.mates.update('b', 'report', {code: a, id: '0:0', reason: 'spam'});
+  assert.equal(await reports(), 1);
+  await world.mates.deleteAccount('c');
+  assert.equal(await reports(), 1);
+  await world.mates.deleteAccount('b');
+  assert.equal(await reports(), 0);
 });

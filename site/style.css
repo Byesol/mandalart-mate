@@ -132,3 +132,10 @@ footer :focus-visible{outline-color:#fff}
   .store{flex:1 1 200px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+.doc{padding-block:clamp(32px,5vw,72px) clamp(64px,8vw,112px)}
+.doc>*{max-width:680px}
+.doc h2{font-size:26px;margin-top:48px}
+.doc h2+*{margin-top:14px}
+.doc li{margin-top:6px}.doc ol,.doc ul{padding-left:1.4em}
+.doc ul+p,.doc p+p{margin-top:16px}

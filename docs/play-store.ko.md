@@ -63,7 +63,7 @@
 | 타겟층 | 13~15세를 고르지 않고 만 16세 이상만 선택(약관상 만 14세 미만은 대상이 아님) |
 | 뉴스, 건강, 금융, 정부 앱 | 해당 없음 |
 | 광고 ID | 사용하지 않음 |
-| 계정 삭제 | 앱의 설정 → 계정 삭제. 웹 링크: https://mates-api-194408282768.asia-northeast3.run.app/support |
+| 계정 삭제 | 앱의 설정 → 계정 삭제. 웹 링크: https://byesol.github.io/mandalart-mate/delete-account.html |
 
 **앱 액세스 권한 안내**
 

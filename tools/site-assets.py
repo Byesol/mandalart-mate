@@ -7,7 +7,7 @@ from PIL import Image
 import segno
 root = Path(__file__).resolve().parent.parent
 site, app = root / 'site', root / 'app-rn/assets'
-text = ''.join((site / name).read_text('utf8') for name in ('index.html', 'main.js')) + ''.join(map(chr, range(32, 127)))
+text = ''.join((site / name).read_text('utf8') for name in ('index.html', 'main.js', 'delete-account.html')) + ''.join(map(chr, range(32, 127)))
 for weight, name in ((500, 'Medium'), (700, 'Bold'), (800, 'ExtraBold')):
     subprocess.run([sys.executable, '-m', 'fontTools.subset', app / f'fonts/Pretendard-{name}.otf', '--text=' + text, '--flavor=woff2',
                     '--layout-features=kern,liga,tnum', f'--output-file={site}/fonts/{weight}.woff2'], check=True)
