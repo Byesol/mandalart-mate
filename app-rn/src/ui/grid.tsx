@@ -15,7 +15,6 @@ export const useContentWidth = () => Math.min(useWindowDimensions().width, maxWi
 const clamp = (min: number, value: number, max: number) => Math.min(max, Math.max(min, value));
 // Only iOS can be told to keep Korean words whole. Elsewhere invisible word joiners do it; words wider than a cell still wrap.
 const keepWords = (text: string) => (Platform.OS === 'ios' ? text : text.replace(/(\S)(?=\S)/gu, '$1\u2060'));
-const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const holdTime = 360;
 
 type FaceProps = {goal: Goal; kind: Kind; background: string; width: number; height: number; readonly?: boolean; hidden?: boolean};
@@ -165,12 +164,16 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
             const block = row + column;
             return (
               <View key={block} style={[styles.block, {width: width * 3 + 4, height: height * 3 + 4, backgroundColor: palettes[block][2]}]}>
-                {nine.map(position => {
-                  const {entry, ...rest} = face(block, position);
-                  return <Cell key={position} id={entry.id} {...rest} readonly={readonly} tone={toneOf(entry.id)} onPress={actions.press}
-                    movable={Boolean(onMove) && entry.kind !== 'core' && M.filled(entry.goal)} hidden={!readonly && board.settings.hiddenGoals.includes(entry.id)}
-                    name={M.entryLabel(board, entry) + (entry.kind === 'action' ? ' ' + M.wordsOf(board).action : '')} />;
-                })}
+                {[0, 3, 6].map(first => (
+                  <View key={first} style={styles.row}>
+                    {[first, first + 1, first + 2].map(position => {
+                      const {entry, ...rest} = face(block, position);
+                      return <Cell key={position} id={entry.id} {...rest} readonly={readonly} tone={toneOf(entry.id)} onPress={actions.press}
+                        movable={Boolean(onMove) && entry.kind !== 'core' && M.filled(entry.goal)} hidden={!readonly && board.settings.hiddenGoals.includes(entry.id)}
+                        name={M.entryLabel(board, entry) + (entry.kind === 'action' ? ' ' + M.wordsOf(board).action : '')} />;
+                    })}
+                  </View>
+                ))}
               </View>
             );
           })}
@@ -195,7 +198,9 @@ export const Grid = memo(function Grid({board, readonly = false, width: given, o
 
 const styles = StyleSheet.create({
   panel: {alignItems: 'center', paddingVertical: 5, borderWidth: 1, borderColor: color.line, borderRadius: 15, backgroundColor: '#101010'},
-  block: {flexDirection: 'row', flexWrap: 'wrap', gap: 1, padding: 1, borderRadius: 7},
+  // Three fixed rows, not flexWrap: the cells fill the block exactly, so on some screens a rounding error pushed every third cell to the next line.
+  block: {gap: 1, padding: 1, borderRadius: 7},
+  row: {flexDirection: 'row', gap: 1},
   cell: {alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1.5, borderRadius: 4, overflow: 'hidden'},
   text: {textAlign: 'center', width: '100%'},
   done: strike('#00000066'),

@@ -16,7 +16,7 @@ export type CloudDeps = {
   replaceBoards: (next: {boards: Board[]; active: number}, expected: Board[]) => Promise<boolean>;
   readMeta: () => Promise<CloudMeta>;
   writeMeta: (meta: CloudMeta) => void;
-  askConflict: () => Promise<'remote' | 'device' | null>;
+  askConflict: (switched: boolean) => Promise<'remote' | 'device' | null>;
   notify: (message: string) => void;
   onStatus: (status: CloudStatus) => void;
 };
@@ -96,23 +96,33 @@ export function createCloud(deps: CloudDeps) {
   const isEmpty = () => deps.boards().boards.every(board => !M.populatedGoals(board).length);
 
   async function firstSync(uid: string) {
+    // The boards here belong to the account that synced them last, so they never move to another account unasked.
+    const switched = Boolean(meta.uid);
     const remote: Remote = await deps.call('backup');
+    if (deps.user() !== uid) return;
     const fresh: CloudMeta = {uid, rev: 0, dirty: false, seq: 0, photos: []};
-    if (!remote.exists) {
+    if (!remote.exists && !switched) {
       save(fresh);
       if (!isEmpty()) await push(true, 0);
       return;
     }
     const wasEmpty = isEmpty();
-    const choice = wasEmpty ? 'remote' : await deps.askConflict();
+    // Another account's boards are safe in its own cloud, unless some changes never got there.
+    const choice = wasEmpty || (switched && !meta.dirty) ? 'remote' : await deps.askConflict(switched);
     if (!choice || deps.user() !== uid) return;
     if (choice === 'remote') {
-      if (!await applyRemote(remote)) return;
-      save({...fresh, rev: remote.rev});
-      deps.notify(wasEmpty ? '클라우드에 저장된 만다라트를 불러왔어요.' : '클라우드 만다라트를 불러왔어요.');
+      if (remote.exists) {
+        if (!await applyRemote(remote)) return;
+      } else if (!await deps.replaceBoards({boards: [M.createBoard(deps.newKey())], active: 0}, deps.boards().boards)) {
+        again = true;
+        return;
+      }
+      save({...fresh, rev: remote.exists ? remote.rev : 0});
+      if (remote.exists) deps.notify(wasEmpty ? '클라우드에 저장된 만다라트를 불러왔어요.' : switched ? '이 계정의 만다라트를 불러왔어요.' : '클라우드 만다라트를 불러왔어요.');
+      else if (!wasEmpty) deps.notify('새 계정이라 빈 만다라트로 시작해요.');
     } else {
       save({...fresh, dirty: true});
-      await push(true, remote.rev);
+      await push(true, remote.exists ? remote.rev : 0);
       deps.notify('이 기기의 만다라트를 클라우드에 저장했어요.');
     }
   }

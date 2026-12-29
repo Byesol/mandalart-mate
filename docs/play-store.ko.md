@@ -1,6 +1,6 @@
 # Google Play 등록 자료
 
-이미지는 모두 `store-assets/play/`에 있습니다. 화면과 정책 문항 이름은 Play Console에서 조금 다를 수 있습니다.
+이미지는 모두 `store-assets/play/`에 있습니다. 이름, 설명, 이미지는 커밋 메시지에 `[listing]`을 넣어 `release-play`에 푸시하면 Play Console에 자동으로 들어갑니다(`tools/play/listing.mjs`). 화면과 정책 문항 이름은 Play Console에서 조금 다를 수 있습니다.
 
 ## 앱 만들기
 | 항목 | 값 |
@@ -59,15 +59,22 @@
 | --- | --- |
 | 개인정보처리방침 | https://mates-api-194408282768.asia-northeast3.run.app/privacy |
 | 광고 | 없음 |
-| 앱 액세스 권한 | 일부 기능이 제한됨. 아래 안내를 붙여 넣습니다 |
+| 앱 액세스 권한 | 제한된 부분 있음(예). 아래 안내대로 입력합니다 |
 | 타겟층 | 13~15세를 고르지 않고 만 16세 이상만 선택(약관상 만 14세 미만은 대상이 아님) |
 | 뉴스, 건강, 금융, 정부 앱 | 해당 없음 |
 | 광고 ID | 사용하지 않음 |
-| 계정 삭제 | 앱의 설정 → 계정 삭제. 웹 링크: https://mates-api-194408282768.asia-northeast3.run.app/support |
+| 계정 삭제 | 앱의 설정 → 계정 삭제. 웹 링크: https://byesol.github.io/mandalart-mate/delete-account.html |
 
 **앱 액세스 권한 안내**
 
-> 만다라트 기능은 로그인 없이 모두 사용할 수 있습니다. 메이트 탭은 본인의 Google 계정으로 로그인해 아이디를 정하면 열립니다. "추가"에서 아이디 "데모메이트"를 입력하면 예시 메이트와 바로 연결되어 만다라트 보기, 좋아요, 신고, 차단을 확인할 수 있습니다.
+제한된 부분이 있다고 답하고, 검토 전용 Google 계정(2단계 인증 없음)의 이메일과 비밀번호를 Play Console에만 입력합니다. 그 계정으로 앱에 한 번 로그인해 아이디를 정하고 `데모메이트`를 추가해 둡니다. 비밀번호는 저장소에 적지 않습니다.
+
+> All mandalart features work without signing in.
+> Only the "메이트" (Mates) tab, on the right of the bottom bar, needs an account:
+> 1. Tap "메이트", then "Google로 계속하기" (Continue with Google).
+> 2. Sign in with the account above. It already has a nickname and is connected to a sample friend, "데모메이트".
+> 3. Tap that friend to view the boards, send likes, report or block.
+> There are no payments, trials or invitation codes.
 
 **콘텐츠 등급 설문:** 폭력, 성적 내용, 욕설, 약물, 도박은 모두 아니요. 사용자끼리 콘텐츠를 공유하는지는 **예**(서로 수락한 메이트에게 목표와 사진이 보임). 신고와 차단 기능은 있음. 위치 공유와 디지털 상품 구매는 아니요.
 
@@ -76,12 +83,13 @@
 
 | 데이터 | 목적 | 선택 여부 |
 | --- | --- | --- |
-| 사용자 ID(로그인 식별자, 아이디) | 앱 기능, 계정 관리 | 선택(로그인할 때만) |
+| 이름(메이트 아이디로 쓰는 닉네임), 사용자 ID(로그인 식별자) | 앱 기능, 계정 관리, 분석 | 선택(로그인할 때만) |
 | 사진 | 앱 기능 | 선택 |
-| 기타 사용자 제작 콘텐츠(목표, 완료 기록, 좋아요, 신고) | 앱 기능 | 선택 |
+| 기타 사용자 제작 콘텐츠(목표, 완료 기록, 좋아요, 신고) | 앱 기능, 분석 | 선택 |
 | 기기 또는 기타 ID(업데이트용 임의 식별자) | 앱 기능 | 필수 |
+| 비정상 종료 로그(업데이트를 확인할 때 직전 오류 내용이 Expo로 전달됨) | 분석 | 필수 |
 
-이름, 이메일, 위치, 연락처, 광고 식별자는 수집하지 않습니다.
+실명, 이메일, 위치, 연락처, 광고 식별자는 수집하지 않습니다.
 
 ## 올리는 순서
 1. `release-play` 브랜치에 푸시하면 서명된 `play-bundle`이 만들어집니다.

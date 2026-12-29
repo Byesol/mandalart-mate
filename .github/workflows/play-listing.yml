@@ -1,0 +1,30 @@
+# Fills in the Google Play store listing when `release-play` is pushed with [listing] in the commit message.
+# Google trusts only this repository and branch, so no key is stored on GitHub. It releases nothing.
+name: Play store listing
+on:
+  push:
+    branches: [release-play]
+permissions:
+  contents: read
+  id-token: write
+concurrency: play-listing
+jobs:
+  listing:
+    if: contains(github.event.head_commit.message, '[listing]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/194408282768/locations/global/workloadIdentityPools/github/providers/mandalart-mate
+          service_account: play-release@mandalart-mate-515804.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1200s
+      - uses: actions/setup-node@v5
+        with: {node-version: 24}
+      - run: node tools/play/listing.mjs
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}

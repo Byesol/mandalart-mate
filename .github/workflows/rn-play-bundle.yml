@@ -17,6 +17,8 @@ defaults:
 
 jobs:
   bundle:
+    # [listing] only updates the store texts and pictures: see play-listing.yml
+    if: "!contains(github.event.head_commit.message, '[listing]')"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

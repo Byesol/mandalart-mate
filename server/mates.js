@@ -102,6 +102,8 @@ export function createMates(db, bucket) {
     await batch.commit();
   }
 
+  // Someone the operator has stopped from sharing is invisible to everyone else.
+  const visible = doc => doc.exists && doc.get('restricted') !== true;
   const profileData = doc => ({code: doc.get('code'), name: doc.get('name'), handle: doc.get('handle') === true});
 
   // Someone who has chosen an id shares every goal they have not hidden, read straight from their saved boards.
@@ -174,7 +176,7 @@ export function createMates(db, bucket) {
     const entry = await codes.doc(code).get();
     if (!entry.exists) return null;
     const profile = await profiles.doc(entry.get('uid')).get();
-    return profile.exists ? {id: profile.id, ...profileData(profile)} : null;
+    return visible(profile) ? {id: profile.id, ...profileData(profile)} : null;
   }
 
   async function claimHandle(user, name) {
@@ -200,7 +202,7 @@ export function createMates(db, bucket) {
     const entry = await handles.doc(handleKey(value)).get();
     if (!entry.exists) return null;
     const profile = await profiles.doc(entry.get('uid')).get();
-    return profile.exists ? {id: profile.id, ...profileData(profile)} : null;
+    return visible(profile) ? {id: profile.id, ...profileData(profile)} : null;
   }
 
   async function accepted(a, b) {
@@ -218,7 +220,7 @@ export function createMates(db, bucket) {
     const unique = [...new Set(ids)];
     if (!unique.length) return new Map();
     const docs = await db.getAll(...unique.map(id => profiles.doc(id)));
-    return new Map(docs.filter(doc => doc.exists).map(doc => [doc.id, profileData(doc)]));
+    return new Map(docs.filter(visible).map(doc => [doc.id, profileData(doc)]));
   }
 
   const postData = doc => ({...doc.data(), id: doc.get('goalId')});
@@ -392,6 +394,10 @@ export function createMates(db, bucket) {
   }
 
   async function update(user, route, data) {
+    if (route !== 'remove') {
+      const own = await profiles.doc(user).get();
+      if (own.exists && !visible(own)) throw new HttpError(403, '메이트 기능 이용이 제한되었어요. 설정의 문의하기로 연락해 주세요.');
+    }
     if (route === 'handle') return claimHandle(user, data.name);
     if (['sharing', 'goal', 'photo', 'profile'].includes(route) && (await ensureProfile(user)).handle) {
       // An older version on another device of someone who already moved to ids.
@@ -491,12 +497,15 @@ export function createMates(db, bucket) {
 
   async function deleteAccount(user) {
     const profile = await profiles.doc(user).get();
-    const [owned, incoming, linked] = await Promise.all([
+    const reports = db.collection('reports');
+    const found = await Promise.all([
       posts.where('owner', '==', user).get(),
       posts.where('receiver', '==', user).get(),
-      links.where('members', 'array-contains', user).get()
+      links.where('members', 'array-contains', user).get(),
+      reports.where('reporter', '==', user).get(),
+      reports.where('owner', '==', user).get()
     ]);
-    const refs = [...owned.docs, ...incoming.docs, ...linked.docs].map(doc => doc.ref);
+    const refs = found.flatMap(result => result.docs).map(doc => doc.ref);
     if (profile.exists) refs.push(codes.doc(profile.get('code')), profile.ref);
     if (profile.get('handle') === true) refs.push(handles.doc(handleKey(profile.get('name'))));
     for (let index = 0; index < refs.length; index += 400) {

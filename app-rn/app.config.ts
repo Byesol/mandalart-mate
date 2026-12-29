@@ -35,7 +35,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.github.byesol.mandalartmate',
-    versionCode: 19,
+    versionCode: 20,
     adaptiveIcon: {foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-foreground.png', backgroundColor: '#e1fb78'},
     blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW']
   },

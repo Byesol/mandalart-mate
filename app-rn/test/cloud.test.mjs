@@ -161,3 +161,47 @@ test('after the account is deleted, signing in again uploads photos again', asyn
   await a.cloud.sync();
   assert.equal(world.files.size, 1);
 });
+
+test('switching accounts never carries boards over', async () => {
+  const world = setup();
+  const a = device(world, {uid: 'mine'});
+  a.edit('0:0', goal('러닝', photo));
+  await a.cloud.start();
+  a.state.uid = null;
+  await a.cloud.sync();
+  assert.equal(a.text('0:0').text, '러닝'); // signed out: still on the device
+
+  a.state.uid = 'other';
+  await a.cloud.sync();
+  assert.equal(a.state.asked, 0);
+  assert.equal(a.text('0:0').text, '');
+  assert.equal((await world.server.get('other')).exists, false);
+  a.edit('core', goal('다른 사람'));
+  await a.cloud.sync();
+
+  a.state.uid = 'mine';
+  await a.cloud.sync();
+  assert.equal(a.state.asked, 0);
+  assert.deepEqual(a.text('0:0'), goal('러닝', photo));
+  assert.equal(a.text('core').text, '');
+  a.state.uid = 'other';
+  await a.cloud.sync();
+  assert.equal(a.text('core').text, '다른 사람');
+});
+
+test('switching accounts with unsaved changes asks first', async () => {
+  const world = setup();
+  const a = device(world, {uid: 'mine'});
+  a.edit('core', goal('저장됨'));
+  await a.cloud.start();
+  a.state.uid = null;
+  a.edit('core', goal('저장 안 됨'));
+  a.state.uid = 'other';
+  await a.cloud.sync();
+  assert.equal(a.state.asked, 1);
+  assert.equal(a.text('core').text, '저장 안 됨');
+  assert.equal((await world.server.get('other')).exists, false);
+  a.state.uid = 'mine';
+  await a.cloud.sync();
+  assert.equal((await world.server.get('mine')).collection.boards[0].core.text, '저장 안 됨');
+});
