@@ -15,6 +15,7 @@ import {Sheet, sheet} from '../ui/sheet';
 import {color} from '../ui/theme';
 import {toast} from '../ui/toast';
 import {openConfirm} from './confirm';
+import {openIntro} from './intro';
 
 export const openPage = (path: '/privacy' | '/terms' | '/support') =>
   WebBrowser.openBrowserAsync(siteUrl + path).catch(() => toast('페이지를 열지 못했어요.'));
@@ -66,6 +67,7 @@ function Settings() {
   return (
     <Sheet title="설정">
       <Group title="도움말" />
+      <Button left icon="grid" label="만다라트가 뭐예요?" onPress={() => { sheet.close(); openIntro(); }} style={{marginBottom: 8}} />
       <Button left icon="mail" label="문의하기" onPress={() => {
         Linking.openURL('mailto:' + contactEmail + '?subject=' + encodeURIComponent('[만다메] 문의'))
           .catch(() => toast('메일 앱을 열지 못했어요. ' + contactEmail + '로 보내 주세요.'));

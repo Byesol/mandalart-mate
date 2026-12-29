@@ -14,14 +14,15 @@ import {color, fonts, gutter, maxWidth, strike} from './theme';
 export const useContentWidth = () => Math.min(useWindowDimensions().width, maxWidth) - gutter * 2;
 const clamp = (min: number, value: number, max: number) => Math.min(max, Math.max(min, value));
 // Only iOS can be told to keep Korean words whole. Elsewhere invisible word joiners do it; words wider than a cell still wrap.
-const keepWords = (text: string) => (Platform.OS === 'ios' ? text : text.replace(/(\S)(?=\S)/gu, '$1\u2060'));
+export const keepWords = (text: string) => (Platform.OS === 'ios' ? text : text.replace(/(\S)(?=\S)/gu, '$1\u2060'));
 const holdTime = 360;
 
 type FaceProps = {goal: Goal; kind: Kind; background: string; width: number; height: number; readonly?: boolean; hidden?: boolean};
 function Face({goal, kind, background, width, height, readonly, hidden}: FaceProps) {
   const filled = M.filled(goal);
   const core = kind === 'core';
-  const fontSize = kind === 'action' ? clamp(7.7, width * 0.219, 12.8) : clamp(9, width * 0.27, 14.4);
+  const long = /\S{4}/.test(goal.text); // a word of four letters has to fit on one line
+  const fontSize = kind === 'action' ? clamp(7.7, width * 0.219, 12.8) : clamp(long ? 8 : 9, width * (long ? 0.24 : 0.27), 14.4);
   return (
     <View style={[styles.cell, {width, height, backgroundColor: core || filled ? background : readonly ? '#1d1d1d' : '#252525'}, Boolean(goal.doneAt) && !goal.photo && {paddingTop: 5}]}>
       {goal.photo ? <Image source={{uri: goal.photo}} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}

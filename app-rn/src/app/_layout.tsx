@@ -11,9 +11,11 @@ import {loadBoards, useBoards} from '../lib/boards.ts';
 import {startCloud} from '../lib/cloud.ts';
 import {startMates} from '../lib/mates.ts';
 import {startSession} from '../lib/session';
+import {useLiveUpdates} from '../lib/updates.ts';
 import {askConflict} from '../sheets/conflict';
 import {CaptureHost} from '../sheets/images';
-import {SheetHost} from '../ui/sheet';
+import {IntroHost} from '../sheets/intro';
+import {sheetOpen, SheetHost} from '../ui/sheet';
 import {color, fonts} from '../ui/theme';
 import {toast, ToastHost} from '../ui/toast';
 
@@ -37,6 +39,7 @@ export default function RootLayout() {
     [fonts[700]]: require('../../assets/fonts/Pretendard-Bold.otf'),
     [fonts[800]]: require('../../assets/fonts/Pretendard-ExtraBold.otf')
   });
+  useLiveUpdates(sheetOpen);
   const ready = loaded && (fontsReady || Boolean(fontError));
   useEffect(() => { void start(); }, []);
   useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);
@@ -48,6 +51,7 @@ export default function RootLayout() {
         <View style={{flex: 1, backgroundColor: color.bg}}>
           <CaptureHost />
           <Stack screenOptions={{headerShown: false, contentStyle: {backgroundColor: color.bg}}} />
+          <IntroHost />
           <SheetHost />
           <ToastHost />
         </View>

@@ -15,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {getBoards} from '../../lib/boards.ts';
 import {populatedGoals} from '../../lib/model.ts';
 import {session} from '../../lib/session';
+import {openIntro} from '../../sheets/intro';
 import {openStart} from '../../sheets/start';
 import {cloudStatus} from '../../lib/cloud.ts';
 import {useStore} from '../../lib/store.ts';
@@ -38,7 +39,7 @@ export default function TabsLayout() {
   );
 }
 
-// Shows the examples once, on a new phone with nothing on it. A signed-in user's boards may still be on their way from the cloud.
+// Explains mandalarts, then shows the examples. Once, on a new phone with nothing on it. A signed-in user's boards may still be on their way from the cloud.
 const startKey = 'mandalart-mate-start-seen';
 function FirstStart() {
   const {ready, user} = useStore(session);
@@ -48,7 +49,7 @@ function FirstStart() {
       if (seen) return;
       void AsyncStorage.setItem(startKey, '1');
       const {boards} = getBoards();
-      if (boards.length === 1 && !populatedGoals(boards[0]).length) openStart(true);
+      if (boards.length === 1 && !populatedGoals(boards[0]).length) openIntro(() => openStart(true));
     }).catch(() => {});
   }, [ready, user]);
   return null;

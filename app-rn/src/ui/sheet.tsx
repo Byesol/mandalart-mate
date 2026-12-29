@@ -37,6 +37,7 @@ export const sheet = {
   dismiss() { if (!store.get().locked) sheet.close(); }
 };
 
+export const sheetOpen = () => store.get().open;
 export const useSheetOpen = () => useStore(store).open;
 
 export function SheetHost() {
