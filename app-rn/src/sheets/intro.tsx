@@ -53,7 +53,7 @@ function Intro({onDone}: {onDone?: () => void}) {
           {last ? null : <TextLink label="건너뛰기" onPress={finish} />}
         </View>
         <Title size={27} style={{lineHeight: 35}}>{step.title}</Title>
-        <T size={16} c={color.muted} style={{lineHeight: 24, minHeight: 72, marginTop: 8}}>{step.copy}</T>
+        <T size={16} c={color.muted} style={{lineHeight: 24, minHeight: 72, marginTop: 8}}>{keepWords(step.copy)}</T>
         <View style={styles.picture} pointerEvents="none" accessible accessibilityLabel="오타니 쇼헤이의 만다라트 예시 그림" onLayout={event => setSize(event.nativeEvent.layout)}>
           {width > 0 ? <View style={{width}}>{step.board ? <Grid readonly board={step.board} width={width} onPress={noop} /> :
             <Block block={step.block!} only={step.only} width={width} />}</View> : null}
