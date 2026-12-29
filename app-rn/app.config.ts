@@ -11,7 +11,7 @@ const config: ExpoConfig = {
   owner: 'mandalrat-mate',
   slug: 'mandalart',
   scheme: 'io.github.byesol.mandalartmate',
-  version: '1.2.0',
+  version: '1.2.1',
   // 같은 앱 버전에만 업데이트가 간다. 네이티브 모듈·권한·아이콘을 바꾸면 반드시 version을 올린다.
   runtimeVersion: {policy: 'appVersion'},
   updates: {url: 'https://u.expo.dev/' + projectId, requestHeaders: {'expo-channel-name': 'production'}},
@@ -21,7 +21,7 @@ const config: ExpoConfig = {
   backgroundColor: '#000000',
   ios: {
     bundleIdentifier: 'io.github.byesol.mandalartmate',
-    buildNumber: '19',
+    buildNumber: '20',
     appleTeamId: '5B2MYJQS6K',
     supportsTablet: false,
     config: {usesNonExemptEncryption: false},
@@ -35,7 +35,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.github.byesol.mandalartmate',
-    versionCode: 20,
+    versionCode: 21,
     adaptiveIcon: {foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-foreground.png', backgroundColor: '#e1fb78'},
     blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW']
   },

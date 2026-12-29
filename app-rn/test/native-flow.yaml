@@ -4,7 +4,17 @@ appId: io.github.byesol.mandalartmate
 - launchApp: {clearState: true}
 # The Android emulator's own launcher sometimes hangs and its dialog covers the app
 - tapOn: {text: 'Close app', optional: true}
-- extendedWaitUntil: {visible: '이 판으로 시작', timeout: 60000}
+- extendedWaitUntil: {visible: '만다라트가 뭐예요\?', timeout: 60000}
+- takeScreenshot: 00-intro-1
+- tapOn: '다음'
+- tapOn: '다음'
+- takeScreenshot: 00-intro-3
+- tapOn: '다음'
+- takeScreenshot: 00-intro-4
+- tapOn: '다음'
+- takeScreenshot: 00-intro-5
+- tapOn: '내 만다라트 만들기'
+- extendedWaitUntil: {visible: '이 판으로 시작', timeout: 10000}
 - takeScreenshot: 00-start
 - tapOn: {point: '50%,8%'}
 - extendedWaitUntil: {notVisible: '이 판으로 시작', timeout: 5000}
