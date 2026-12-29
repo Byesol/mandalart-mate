@@ -10,51 +10,33 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: app-rn
-
+# GitHub gives up on a macOS job that finds no free Mac within about 15 minutes, so the build queues up to 6 times.
 jobs:
-  testflight:
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: {node-version: 24, cache: npm, cache-dependency-path: app-rn/package-lock.json}
-      - run: npm ci
-      - run: npm run typecheck && npm test
-      - run: npx expo prebuild --platform ios --no-install
-      - run: pod install --project-directory=ios
-      - name: Archive (signed for distribution at export)
-        run: |
-          xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" -quiet \
-            DEVELOPMENT_TEAM=5B2MYJQS6K CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
-      - name: Write the App Store Connect API key
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/asc"
-          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
-      - name: Upload to App Store Connect
-        run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>5B2MYJQS6K</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
-            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
-            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
-      - if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+  try1:
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try2:
+    needs: try1
+    if: always() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try3:
+    needs: try2
+    if: always() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try4:
+    needs: try3
+    if: always() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try5:
+    needs: try4
+    if: always() && needs.try4.result != 'skipped' && needs.try4.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try6:
+    needs: try5
+    if: always() && needs.try5.result != 'skipped' && needs.try5.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
