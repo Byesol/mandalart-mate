@@ -10,8 +10,10 @@ import {getBoards} from '../lib/boards.ts';
 import * as M from '../lib/model.ts';
 import type {Board, Entry} from '../lib/model.ts';
 import {createStore, useStore} from '../lib/store.ts';
+import {canSave, savedText, saveLabel, saveToGallery} from '../lib/gallery.ts';
+import {Grid, PhotoReady} from '../ui/grid';
 import {Icon} from '../ui/icon';
-import {Button, CheckLine, ErrorText, Note, T, TextLink} from '../ui/kit';
+import {Button, CheckLine, ErrorText, Note, Progress, T, TextLink} from '../ui/kit';
 import {Sheet, sheet} from '../ui/sheet';
 import {color, fonts} from '../ui/theme';
 import {toast} from '../ui/toast';
@@ -20,6 +22,7 @@ type Job = {id: number; node: ReactNode; photos: number; resolve: (uri: string) 
 const jobs = createStore<{job: Job | null}>({job: null});
 let lastJob = 0;
 let photoReady = () => {};
+const noop = () => {};
 const px = (value: number) => value / PixelRatio.get();
 
 function capture(node: ReactNode, photos: number): Promise<string> {
@@ -62,34 +65,25 @@ const ImageText = ({size, w, c, lines, style, children}: {size: number; w: keyof
   <T allowFontScaling={false} numberOfLines={lines} size={px(size)} w={w} c={c} style={[{lineHeight: px(size * 1.2)}, style]}>{children}</T>;
 const Photo = ({uri, style}: {uri: string; style: object}) => <Image source={{uri}} style={style} resizeMode="cover" fadeDuration={0} onLoadEnd={() => photoReady()} />;
 
+// The board exactly as the app draws it, without the marks only its owner needs.
+const boardWidth = 380;
 function BoardImage({board}: {board: Board}) {
-  const palettes = M.colorsOf(board);
+  const {total, done, percent} = M.progress(board);
   return (
-    <View style={{width: px(1260), height: px(1360), backgroundColor: '#111111', paddingHorizontal: px(60), paddingTop: px(38)}}>
-      <ImageText size={27} w={700} c="#d8ef96">만다메</ImageText>
-      <ImageText size={42} w={800} c="#f6f5f9" lines={1} style={{marginTop: px(6)}}>{board.core.text || '내 만다라트'}</ImageText>
-      <View style={{position: 'absolute', top: px(160), left: px(60), width: px(1141), flexDirection: 'row', flexWrap: 'wrap', gap: px(12)}}>
-        {palettes.map((palette, block) => (
-          <View key={block} style={{width: px(372), height: px(372), borderRadius: px(13), padding: px(4), flexDirection: 'row', flexWrap: 'wrap', gap: px(2), backgroundColor: palette[2]}}>
-            {palettes.map((_, position) => {
-              const {goal, kind} = M.boardCell(board, block, position);
-              const done = goal.doneAt && !M.isPlain(board);
-              const tile = palettes[block === 4 ? position : block];
-              const background = kind === 'core' ? palettes[4][0] : !M.filled(goal) ? '#252528' : tile[kind === 'goal' ? 0 : 1];
-              return (
-                <View key={position} style={{width: px(119.9), height: px(120), borderRadius: px(6), overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: px(6), backgroundColor: background}}>
-                  {goal.photo ? <Photo uri={goal.photo} style={StyleSheet.absoluteFill} /> : null}
-                  {goal.text ? <ImageText size={18} w={kind === 'core' ? 800 : 600} c="#191b13" lines={goal.photo ? 1 : 4} style={[{textAlign: 'center'},
-                    goal.photo ? {position: 'absolute', bottom: 0, left: 0, right: 0, paddingVertical: px(7), backgroundColor: background} : null]}>{goal.text}</ImageText> : null}
-                  {done ? <View style={{position: 'absolute', top: px(5), right: px(6), width: px(22), height: px(22), borderRadius: px(5), alignItems: 'center', justifyContent: 'center', backgroundColor: '#d7ed85'}}>
-                    <Icon name="check" size={px(17)} color="#25291b" stroke={3} /></View> : null}
-                </View>
-              );
-            })}
-          </View>
-        ))}
+    <PhotoReady.Provider value={() => photoReady()}>
+      <View style={{width: boardWidth + 32, padding: 16, paddingBottom: 18, backgroundColor: color.bg}}>
+        <T allowFontScaling={false} size={12} w={800} c={color.accent}>만다메</T>
+        <View style={{flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 3, marginBottom: 12}}>
+          <T allowFontScaling={false} numberOfLines={2} size={23} w={800} tight={0.055} style={{flex: 1, lineHeight: 29}}>{board.core.text || '내 만다라트'}</T>
+          {M.isPlain(board) || !total ? null : <View style={{alignItems: 'flex-end', paddingBottom: 3}}>
+            <T allowFontScaling={false} size={17} w={800} c={color.accent}>{percent}%</T>
+            <View style={{width: 67, marginTop: 3, marginBottom: 4}}><Progress percent={percent} height={4} /></View>
+            <T allowFontScaling={false} size={11.5} c={color.muted}>{M.isLog(board) ? `64칸 중 ${done}칸 완료` : `실행 목표 ${total}개 중 ${done}개 완료`}</T>
+          </View>}
+        </View>
+        <Grid readonly board={board} width={boardWidth} onPress={noop} />
       </View>
-    </View>
+    </PhotoReady.Provider>
   );
 }
 
@@ -114,22 +108,31 @@ function GoalsImage({entries, photos}: {entries: Entry[]; photos: boolean}) {
   );
 }
 
-async function shareFile(uri: string, name: string) {
+async function named(uri: string, name: string) {
   const file = new File(Paths.cache, name);
   await new File(uri.startsWith('file:') ? uri : 'file://' + uri).copy(file, {overwrite: true});
+  return file;
+}
+async function saveFile(uri: string, name: string) {
+  const saved = await saveToGallery((await named(uri, name)).uri);
+  toast(saved ? savedText : '설정에서 만다메의 사진 권한을 허용해 주세요.');
+  return saved;
+}
+async function shareFile(uri: string, name: string) {
+  const file = await named(uri, name);
   await Sharing.shareAsync(file.uri, {mimeType: 'image/png', UTI: 'public.png', dialogTitle: '만다라트 이미지'});
 }
 
 export const openImages = () => sheet.open(<Images />);
 function Images() {
   const [busy, setBusy] = useState(false);
-  async function saveBoard() {
+  async function make(finish: typeof shareFile | typeof saveFile) {
     setBusy(true);
     try {
       const {boards, active} = getBoards();
       const board = boards[active];
       const uri = await capture(<BoardImage board={board} />, photoCount(board));
-      await shareFile(uri, '내-만다라트.png');
+      await finish(uri, '내-만다라트.png');
       sheet.close();
     } catch {
       toast('이미지를 만들지 못했어요. 다시 시도해 주세요.');
@@ -138,8 +141,9 @@ function Images() {
   }
   return (
     <Sheet title="이미지 저장">
-      <Button kind="primary" label="9×9 전체판 저장" disabled={busy} onPress={saveBoard} />
-      <Button label="고른 목표를 이미지로 저장" disabled={busy} onPress={() => sheet.open(<PickGoals />)} style={{marginTop: 8}} />
+      {canSave ? <Button kind="primary" icon="download" label={saveLabel} disabled={busy} onPress={() => make(saveFile)} /> : null}
+      <Button icon="share" kind={canSave ? 'secondary' : 'primary'} label={canSave ? '공유하기' : '9×9 전체판 저장·공유'} disabled={busy} onPress={() => make(shareFile)} style={{marginTop: canSave ? 8 : 0}} />
+      <Button label="고른 목표만 이미지로 만들기" disabled={busy} onPress={() => sheet.open(<PickGoals />)} style={{marginTop: 8}} />
     </Sheet>
   );
 }
@@ -199,7 +203,8 @@ function Preview({uri, entries, back}: {uri: string; entries: Entry[]; back: () 
     <Sheet title="이미지 미리보기" subtitle={`선택한 목표 ${entries.length}개`} footer={<>
       <Button label="다시 고르기" onPress={back} />
       <Button label="텍스트 복사" onPress={() => Clipboard.setStringAsync(text).then(() => toast('선택한 목표를 복사했어요.'))} />
-      <Button label="저장·공유" kind="primary" onPress={() => shareFile(uri, '만다라트-공유-목표.png').catch(() => toast('이미지를 저장하지 못했어요.'))} />
+      <Button label={canSave ? '공유하기' : '저장·공유'} kind={canSave ? 'secondary' : 'primary'} onPress={() => shareFile(uri, '만다라트-공유-목표.png').catch(() => toast('이미지를 공유하지 못했어요.'))} />
+      {canSave ? <Button label={saveLabel} kind="primary" onPress={() => saveFile(uri, '만다라트-공유-목표.png').catch(() => toast('이미지를 저장하지 못했어요.'))} /> : null}
     </>}>
       <Image source={{uri: uri.startsWith('/') ? 'file://' + uri : uri}} style={{width: '100%', height: 300, borderRadius: 8, backgroundColor: color.bg}} resizeMode="contain" accessibilityLabel="선택한 목표의 이미지" />
     </Sheet>

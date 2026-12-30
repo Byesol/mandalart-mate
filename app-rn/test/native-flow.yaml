@@ -99,14 +99,21 @@ appId: io.github.byesol.mandalartmate
 # The picture is drawn, then handed to the system share sheet
 - scrollUntilVisible: {element: '이미지 저장', direction: DOWN}
 - tapOn: '이미지 저장'
-- tapOn: '고른 목표를 이미지로 저장'
+- takeScreenshot: 06-image-menu
+# Straight into the phone's photos
+- tapOn: '갤러리에 저장|사진 앱에 저장'
+- tapOn: {text: 'Allow|허용|Add Photos.*', optional: true}
+- extendedWaitUntil: {visible: "갤러리의 '만다메' 앨범에 저장했어요.|사진 앱에 저장했어요.", timeout: 20000}
+- takeScreenshot: 06-saved
+- tapOn: '이미지 저장'
+- tapOn: '고른 목표만 이미지로 만들기'
 - tapOn: '전체 선택'
 - takeScreenshot: 06-pick
 - tapOn: '이미지 만들기'
 - extendedWaitUntil: {visible: '이미지 미리보기', timeout: 15000}
 - takeScreenshot: 07-image
 
-- tapOn: '저장·공유'
+- tapOn: '공유하기'
 # The system sheet covers the app
 - runFlow:
     when: {platform: Android}

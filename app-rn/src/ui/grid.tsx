@@ -1,4 +1,4 @@
-import {memo, useMemo, useRef, useState} from 'react';
+import {createContext, memo, useContext, useMemo, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Animated, Image, PixelRatio, Platform, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
@@ -16,16 +16,19 @@ const clamp = (min: number, value: number, max: number) => Math.min(max, Math.ma
 // Only iOS can be told to keep Korean words whole. Elsewhere invisible word joiners do it; words wider than a cell still wrap.
 export const keepWords = (text: string) => (Platform.OS === 'ios' ? text : text.replace(/(\S)(?=\S)/gu, '$1\u2060'));
 const holdTime = 360;
+// Set while the board is drawn for a picture: called for every photo that is ready to be captured.
+export const PhotoReady = createContext<(() => void) | undefined>(undefined);
 
 type FaceProps = {goal: Goal; kind: Kind; background: string; width: number; height: number; readonly?: boolean; hidden?: boolean};
 function Face({goal, kind, background, width, height, readonly, hidden}: FaceProps) {
+  const photoReady = useContext(PhotoReady);
   const filled = M.filled(goal);
   const core = kind === 'core';
   const long = /\S{4}/.test(goal.text); // a word of four letters has to fit on one line
   const fontSize = kind === 'action' ? clamp(7.7, width * 0.219, 12.8) : clamp(long ? 8 : 9, width * (long ? 0.24 : 0.27), 14.4);
   return (
     <View style={[styles.cell, {width, height, backgroundColor: core || filled ? background : readonly ? '#1d1d1d' : '#252525'}, Boolean(goal.doneAt) && !goal.photo && {paddingTop: 5}]}>
-      {goal.photo ? <Image source={{uri: goal.photo}} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {goal.photo ? <Image source={{uri: goal.photo}} style={StyleSheet.absoluteFill} resizeMode="cover" fadeDuration={photoReady ? 0 : undefined} onLoadEnd={photoReady} /> : null}
       {!filled ? <Icon name="plus" size={13} color={core ? '#383e2a' : '#80807a'} /> : goal.text ? (
         <T allowFontScaling={false} numberOfLines={goal.photo ? 1 : kind === 'action' ? 4 : 3} tight={0.035} c={goal.photo ? '#25261b' : color.tileInk}
           style={[styles.text, {fontSize: goal.photo ? fontSize * 0.95 : fontSize, lineHeight: fontSize * (kind === 'action' ? 1.1 : 1.14),
@@ -44,10 +47,11 @@ type Tone = 'source' | 'target' | 'off' | null;
 type CellProps = FaceProps & {id: string; name: string; tone: Tone; movable: boolean; onPress: (id: string) => void};
 const Cell = memo(function Cell({id, name, tone, movable, onPress, ...face}: CellProps) {
   const {goal, width, height, readonly} = face;
+  const picture = Boolean(useContext(PhotoReady));
   const scale = useRef(new Animated.Value(1)).current;
   const filled = M.filled(goal);
   const press = (toValue: number, duration: number) => Animated.timing(scale, {toValue, duration, useNativeDriver: true}).start();
-  if (readonly && !filled) return <View style={[styles.cell, {width, height, backgroundColor: '#1d1d1d'}]} />;
+  if (readonly && !filled) return <View style={[styles.cell, {width, height, backgroundColor: picture ? '#252525' : '#1d1d1d'}]} />;
   const label = name + (filled ? ' · ' + M.goalTitle(goal) + (goal.photo ? ' · 사진 첨부' : '') + (goal.doneAt ? ' · 완료' : '') + (face.hidden ? ' · 메이트에게 숨김' : '') : ' 추가');
   const hint = readonly || !filled ? undefined : '눌러서 메뉴 열기' + (movable ? ', 길게 눌러 끌면 위치 바꾸기' : '');
   return (
@@ -205,7 +209,7 @@ const styles = StyleSheet.create({
   cell: {alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1.5, borderRadius: 4, overflow: 'hidden'},
   text: {textAlign: 'center', width: '100%'},
   done: strike('#00000066'),
-  caption: {position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fffdf0e8', paddingHorizontal: 1},
+  caption: {width: 'auto', position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fffdf0e8', paddingHorizontal: 1},
   mark: {position: 'absolute', top: 1, width: 11, height: 11, borderRadius: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent},
   hidden: {left: 1, backgroundColor: '#3a3a3a'},
   target: {...StyleSheet.absoluteFill, borderWidth: 2.5, borderColor: '#fff', borderRadius: 4, backgroundColor: '#ffffff40'},
