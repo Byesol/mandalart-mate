@@ -102,8 +102,13 @@ appId: io.github.byesol.mandalartmate
 - takeScreenshot: 06-image-menu
 # Straight into the phone's photos
 - tapOn: '갤러리에 저장|사진 앱에 저장'
-- tapOn: {text: 'Allow|허용|Add Photos.*', optional: true}
-- extendedWaitUntil: {visible: "갤러리의 '만다메' 앨범에 저장했어요.|사진 앱에 저장했어요.", timeout: 20000}
+# The message stays for three seconds, so nothing may wait in between. An iPhone may ask for permission first
+- extendedWaitUntil: {visible: "갤러리의 '만다메' 앨범에 저장했어요.|사진 앱에 저장했어요.|Allow|허용", timeout: 30000}
+- runFlow:
+    when: {platform: iOS, visible: 'Allow|허용'}
+    commands:
+      - tapOn: 'Allow|허용'
+      - extendedWaitUntil: {visible: '사진 앱에 저장했어요.', timeout: 20000}
 - takeScreenshot: 06-saved
 - tapOn: '이미지 저장'
 - tapOn: '고른 목표만 이미지로 만들기'
