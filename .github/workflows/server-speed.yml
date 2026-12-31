@@ -1,0 +1,15 @@
+# Measures how long the server's first answer takes compared with the next ones. Runs only when this file changes.
+name: Server speed
+on:
+  push:
+    paths: [.github/workflows/server-speed.yml]
+permissions: {}
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for i in 1 2 3 4 5 6; do
+            curl -sS -m 60 -o /dev/null -w "TIME $i status=%{http_code} connected=%{time_appconnect} total=%{time_total}\n" https://mates-api-194408282768.asia-northeast3.run.app/health
+          done

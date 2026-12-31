@@ -4,6 +4,7 @@ import {getAuth} from 'firebase-admin/auth';
 import {getFirestore} from 'firebase-admin/firestore';
 import {Storage} from '@google-cloud/storage';
 import {HttpError, appCallback, lifetimes, providers, randomToken, readState, revokeApple, sha256, signState} from './auth.js';
+import {createAdmin, createAdminRoutes, finishAdminLogin} from './admin.js';
 import {pages} from './pages.js';
 import {createMates, photoLimit} from './mates.js';
 import {boardPhotoLimit, createBoards} from './boards.js';
@@ -81,7 +82,17 @@ async function finishLogin(request, response, url) {
   const state = readState(url.searchParams.get('state'));
   const nonce = cookie(request, 'mm_login');
   const code = url.searchParams.get('code');
-  if (!state || !nonce || sha256(nonce) !== state.n || !code || code.length > 4096 || url.searchParams.has('error')) {
+  if (state?.k === 'admin-login') {
+    if (!nonce || sha256(nonce) !== state.n || !code || code.length > 4096) return redirect(response, '/admin?error=failed', clear);
+    try {
+      const session = await finishAdminLogin(code, publicUrl(request) + '/auth/callback');
+      return redirect(response, session ? '/admin' : '/admin?error=account', {'Set-Cookie': session ? [clear['Set-Cookie'], session] : clear['Set-Cookie']});
+    } catch (error) {
+      console.error('Admin login:', error.message);
+      return redirect(response, '/admin?error=failed', clear);
+    }
+  }
+  if (!state || !Object.hasOwn(providers, state.p) || !nonce || sha256(nonce) !== state.n || !code || code.length > 4096 || url.searchParams.has('error')) {
     return redirect(response, appCallback + '?error=denied', clear);
   }
   try {
@@ -95,6 +106,15 @@ async function finishLogin(request, response, url) {
     console.error('Login callback:', state.p, error.message);
     redirect(response, appCallback + '?error=failed', clear);
   }
+}
+
+async function deleteUser(user) {
+  const token = await appleTokens.doc(user).get();
+  if (token.exists) await revokeApple(token.get('refreshToken'));
+  await mates.deleteAccount(user);
+  await boards.deleteAll(user);
+  await appleTokens.doc(user).delete().catch(() => {});
+  await auth.deleteUser(user).catch(error => { if (error.code !== 'auth/user-not-found') throw error; });
 }
 
 async function exchangeCode(request) {
@@ -143,12 +163,7 @@ async function matesApi(request, response, url, cors) {
     }
   }
   if (request.method === 'DELETE' && route === 'account') {
-    const token = await appleTokens.doc(user).get();
-    if (token.exists) await revokeApple(token.get('refreshToken'));
-    await mates.deleteAccount(user);
-    await boards.deleteAll(user);
-    await appleTokens.doc(user).delete().catch(() => {});
-    await auth.deleteUser(user).catch(error => { if (error.code !== 'auth/user-not-found') throw error; });
+    await deleteUser(user);
     return send(response, 200, {ok: true}, cors);
   }
   if (request.method !== 'PUT') throw new HttpError(404, '요청한 기능을 찾을 수 없어요.');
@@ -162,6 +177,8 @@ async function matesApi(request, response, url, cors) {
   send(response, 200, {ok: true}, cors);
 }
 
+const adminRoutes = createAdminRoutes(createAdmin(db, bucket, deleteUser), {send, redirect, readJson, cookie, publicUrl});
+
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   const appRoute = url.pathname.startsWith('/api/mates/') || url.pathname === '/auth/token';
@@ -174,6 +191,7 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === 'GET' && url.pathname === '/auth/start') return await startLogin(request, response, url);
     if (request.method === 'GET' && url.pathname === '/auth/callback') return await finishLogin(request, response, url);
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return await adminRoutes(request, response, url);
     if (!appRoute) return send(response, 404, {error: 'Not found'});
     if (origin && !nativeOrigins.has(origin)) return send(response, 403, {error: '지원하는 앱에서 열어 주세요.'});
     if (request.method === 'OPTIONS') {

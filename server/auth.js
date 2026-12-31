@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {contact} from './pages.js';
 
 export const appCallback = 'io.github.byesol.mandalartmate://auth/callback';
 const stateLifetime = 10 * 60 * 1000;
@@ -62,13 +63,13 @@ async function postForm(url, fields) {
 export const providers = {
   google: {
     ready: () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-    authorize(redirect, state) {
+    authorize(redirect, state, scope = 'openid') {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       url.search = new URLSearchParams({client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirect,
-        response_type: 'code', scope: 'openid', state, prompt: 'select_account'});
+        response_type: 'code', scope, state, prompt: 'select_account'});
       return url.href;
     },
-    async user(code, redirect) {
+    async claims(code, redirect) {
       const clientId = process.env.GOOGLE_CLIENT_ID;
       const data = await postForm('https://oauth2.googleapis.com/token', {code, client_id: clientId,
         client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: redirect, grant_type: 'authorization_code'});
@@ -77,7 +78,10 @@ export const providers = {
           claims.aud !== clientId || !(claims.exp * 1000 > Date.now()) || !/^[0-9]{1,64}$/.test(claims.sub ?? '')) {
         throw new HttpError(401, 'Google 계정을 확인할 수 없어요.');
       }
-      return 'google:' + claims.sub;
+      return claims;
+    },
+    async user(code, redirect) {
+      return 'google:' + (await providers.google.claims(code, redirect)).sub;
     }
   },
   kakao: {
@@ -138,6 +142,9 @@ function appleClientSecret() {
   const signature = crypto.sign('sha256', Buffer.from(header + '.' + body), {key, dsaEncoding: 'ieee-p1363'});
   return header + '.' + body + '.' + base64url(signature);
 }
+
+// Google accounts that may open the admin page
+export const adminEmails = () => new Set((process.env.ADMIN_EMAILS || contact).toLowerCase().split(',').map(value => value.trim()).filter(Boolean));
 
 export const lifetimes = {stateLifetime, codeLifetime};
 export const randomToken = () => base64url(crypto.randomBytes(32));

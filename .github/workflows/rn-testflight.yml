@@ -1,0 +1,42 @@
+# Same signing and upload as ios-testflight.yml, for the React Native app.
+# Raise ios.buildNumber in app-rn/app.config.ts first: App Store Connect refuses a number it has already seen.
+name: RN TestFlight upload
+on:
+  workflow_dispatch:
+  push:
+    # pushing any commit to this branch builds and uploads to TestFlight
+    branches: [release-build-rn]
+
+permissions:
+  contents: read
+
+# GitHub gives up on a macOS job that finds no free Mac within about 15 minutes, so the build queues up to 6 times.
+jobs:
+  try1:
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try2:
+    needs: try1
+    if: always() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try3:
+    needs: try2
+    if: always() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try4:
+    needs: try3
+    if: always() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try5:
+    needs: try4
+    if: always() && needs.try4.result != 'skipped' && needs.try4.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit
+  try6:
+    needs: try5
+    if: always() && needs.try5.result != 'skipped' && needs.try5.outputs.started != 'true'
+    uses: ./.github/workflows/rn-testflight-run.yml
+    secrets: inherit

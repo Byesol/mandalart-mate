@@ -1,0 +1,35 @@
+# Sends the app's screens and code (not native parts) to installed apps of the same version, without a store review.
+# Raise `version` in app-rn/app.config.ts and ship a store build instead when a native module, permission or icon changed.
+name: RN live update
+on:
+  push:
+    branches: [release-update-rn]
+permissions:
+  contents: read
+concurrency: rn-live-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app-rn
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm, cache-dependency-path: app-rn/package-lock.json}
+      - run: test -n "$EXPO_TOKEN" || { echo '::error::Add the EXPO_TOKEN secret first'; exit 1; }
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - run: npx --yes eas-cli@latest update --channel production --environment production --platform all --message "$(git log -1 --format=%s)" --non-interactive
+      # Asks the way an installed app does
+      - name: Check that phones can get it
+        run: |
+          version=$(node -p "require('fs').readFileSync('app.config.ts','utf8').match(/version: '([\d.]+)'/)[1]")
+          for platform in ios android; do
+            curl -fsS https://u.expo.dev/990e3931-6b50-42cc-8d03-9cf2dea48631 -H "expo-platform: $platform" -H "expo-runtime-version: $version" \
+              -H 'expo-channel-name: production' -H 'expo-protocol-version: 1' -H 'accept: multipart/mixed' > "$platform.txt"
+            grep -q launchAsset "$platform.txt" && echo "$platform $version: update available"
+          done

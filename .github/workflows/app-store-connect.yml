@@ -6,7 +6,7 @@ on:
         description: Script in tools/asc to run
         required: true
         type: choice
-        options: [status, release, update]
+        options: [status, release, update, withdraw]
       version:
         description: Version string for "update"
         required: false
@@ -56,7 +56,7 @@ jobs:
             read -r TASK A B < tools/asc/task
             if [ "$TASK" = update ]; then VERSION="$A"; BUILD="$B"; fi
           fi
-          case "$TASK" in status|release|update) ;; *) echo "unknown task $TASK"; exit 1;; esac
+          case "$TASK" in status|release|update|withdraw) ;; *) echo "unknown task $TASK"; exit 1;; esac
           VERSION="$VERSION" BUILD="$BUILD" node "tools/asc/$TASK.mjs"
       - if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
